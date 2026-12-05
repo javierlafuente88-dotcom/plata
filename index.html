@@ -51,7 +51,7 @@
 <script>
 /* Actualizador: al abrir, compara con la versión publicada y se refresca solo. */
 (function () {
-  var VERSION = "d44d807da3";
+  var VERSION = "a81bd713b1";
   window.__PLATA_VERSION__ = VERSION;
   var base = location.pathname;
   try {
@@ -597,7 +597,6 @@ function actualizarRacha(juego) {
    arranca conectada sin tener que pegar la dirección a mano. Se puede cambiar
    desde Ajustes, y lo que elijas ahí manda sobre esto. */
 const PLANILLA_DE_FABRICA = "https://script.google.com/macros/s/AKfycbx1eUoDuNrf5BROBWg0YFI5FKy0wjhzJUFh7NWy5klZhrS0Zv_T5CNCNIcXfBv1GE6oNw/exec";
-
 const VACIO = {
   tarjetas: [],
   movs: [],
@@ -940,6 +939,9 @@ function App() {
   const autoHecho = useRef(false);
   const listo = useRef(false);
   const logrosPrev = useRef([]);
+  /* Cuando los datos llegan de la planilla, los logros aparecen todos juntos
+     y no es algo que haya hecho recién: los anoto sin festejar. */
+  const sinFestejo = useRef(false);
   useEffect(() => {
     const d = cargar();
     setDb(d);
@@ -951,7 +953,8 @@ function App() {
       guardar(db);
       const ahora = LOGROS.filter(l => l.test(db));
       const nuevo = ahora.find(l => !logrosPrev.current.includes(l.id));
-      if (nuevo) setFestejo(nuevo);
+      if (nuevo && !sinFestejo.current) setFestejo(nuevo);
+      sinFestejo.current = false;
       logrosPrev.current = ahora.map(l => l.id);
     }
   }, [db]);
@@ -966,6 +969,7 @@ function App() {
       msg: ""
     });
     sincronizar(db).then(nuevo => {
+      sinFestejo.current = true;
       setDb(nuevo);
       setSync({
         estado: "ok",
@@ -982,6 +986,7 @@ function App() {
       msg: ""
     });
     return sincronizar(db).then(nuevo => {
+      sinFestejo.current = true;
       setDb(nuevo);
       setSync({
         estado: "ok",
@@ -1465,7 +1470,8 @@ function App() {
 
 /* La barra del mes: una sola línea que muestra a dónde fue cada peso que entró. */
 function RepartoDelMes({
-  totales
+  totales,
+  sinBarra
 }) {
   const {
     ing,
@@ -1503,7 +1509,10 @@ function RepartoDelMes({
     v: libre,
     c: C.in
   }].filter(t => t.v > 0);
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  /* En Inicio la barra se dibuja arriba y cuenta otra cosa (cuánto del mes
+     está cubierto). Dos barras seguidas que miden distinto confunden, así que
+     acá se puede pedir el detalle sin la suya. */
+  return /*#__PURE__*/React.createElement("div", null, !sinBarra && /*#__PURE__*/React.createElement("div", {
     className: "flex",
     style: {
       height: 10,
@@ -1524,21 +1533,21 @@ function RepartoDelMes({
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
       gap: "13px 14px",
-      marginTop: 15
+      marginTop: sinBarra ? 0 : 15
     }
   }, /*#__PURE__*/React.createElement(DatoChico, {
     etiqueta: "Entró",
     valor: ing,
     color: C.in
-  }), gas > 0 && /*#__PURE__*/React.createElement(DatoChico, {
-    etiqueta: "Día a día",
-    valor: gas,
-    color: C.out,
-    punto: true
   }), fijo > 0 && /*#__PURE__*/React.createElement(DatoChico, {
     etiqueta: "Fijos",
     valor: fijo,
     color: C.apagado,
+    punto: true
+  }), gas > 0 && /*#__PURE__*/React.createElement(DatoChico, {
+    etiqueta: "Día a día",
+    valor: gas,
+    color: C.out,
     punto: true
   }), aho > 0 && /*#__PURE__*/React.createElement(DatoChico, {
     etiqueta: "Guardaste",
@@ -1835,7 +1844,7 @@ function Avisos({
     style: {
       marginBottom: 12
     }
-  }, avisos.slice(0, 4).map((a, i) => /*#__PURE__*/React.createElement("div", {
+  }, avisos.slice(0, 2).map((a, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
     className: "flex",
     style: {
@@ -1867,21 +1876,17 @@ function Inicio({
   correrSync,
   setAjustes
 }) {
-  /* Lo que cargó a mano este mes: los fijos se repiten solos y tienen su lugar. */
+  /* Lo que cargaste a mano este mes. Los fijos se repiten solos y tienen
+     su propio panel, así que no se mezclan acá. */
   const cargados = useMemo(() => items.filter(i => !i._rec), [items]);
+
+  /* Los fijos del mes, uno por uno y por día, para poder ver de qué está
+     hecho el total en vez de tener que confiar en un número suelto. */
+  const fijosDelMes = useMemo(() => items.filter(i => i._rec).sort((a, b) => a._dia - b._dia), [items]);
   const maxProy = Math.max(1, ...proyeccion.map(p => p.tot));
-  /* El primer mes con plata: ése es el que lleva el número y el acento. */
+  /* El primer mes con plata: ése lleva el número y el acento. */
   const proxCuota = proyeccion.findIndex(p => p.tot > 0);
   const juego = estadoJuego(db);
-  const porCia = useMemo(() => {
-    const map = {};
-    items.filter(i => i.tipo === "ingreso").forEach(i => {
-      const k = i.cia || "Sin compañía";
-      map[k] = (map[k] || 0) + i._monto;
-    });
-    return Object.entries(map).sort((a, b) => b[1] - a[1]);
-  }, [items]);
-  const maxCia = Math.max(1, ...porCia.map(c => c[1]));
   const porCat = useMemo(() => {
     const map = {};
     items.filter(i => i.tipo === "gasto").forEach(i => {
@@ -1907,6 +1912,29 @@ function Inicio({
     ...t,
     tot: items.filter(i => i.medio === "tarjeta" && i.tarjetaId === t.id).reduce((a, i) => a + i._monto, 0)
   })).filter(t => t.tot > 0);
+
+  /* Si estás parado en el mes actual, digo por qué día va. Es lo que explica
+     que a principio de mes todavía no haya entrado nada. */
+  const esMesActual = mIdx(cur.y, cur.m) === keyActual;
+  const diasDelMes = new Date(cur.y, cur.m + 1, 0).getDate();
+  const diaDeHoy = new Date().getDate();
+
+  /* Lo que hay que cubrir con plata de la cuenta: fijos, día a día y lo que
+     apartaste. La tarjeta sigue aparte, como pediste.
+      El número grande se cuenta al revés que antes. Antes decía "te queda" y
+     restaba todos los gastos fijos del mes de lo que había entrado hasta hoy:
+     el día 5, sin comisiones cobradas, eso daba un rojo enorme que no quería
+     decir nada. Ahora dice cuánto falta para cubrir el mes y va bajando a
+     medida que entra la plata. Cuando la pasa, pasa a decir cuánto sobra. */
+  const aCubrir = totales.fijo + totales.gas + totales.aho;
+  const falta = Math.max(0, aCubrir - totales.ing);
+  const sobra = Math.max(0, totales.ing - aCubrir);
+  const cubierto = aCubrir > 0 ? Math.min(100, totales.ing / aCubrir * 100) : 100;
+  const hayMes = totales.ing > 0 || aCubrir > 0;
+
+  /* La lista de fijos arranca cerrada: son doce conceptos y abiertos empujan
+     todo lo demás fuera de la pantalla. El total se ve siempre. */
+  const [verFijos, setVerFijos] = useState(false);
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Avisos, {
     db: db,
     keyActual: keyActual,
@@ -1921,131 +1949,244 @@ function Inicio({
       padding: 20
     }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline justify-between",
     style: {
-      fontSize: 13,
-      color: C.muted
-    }
-  }, "Te queda en ", MESES[cur.m]), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11.5,
-      color: C.muted,
-      marginTop: 1
-    }
-  }, "plata de la cuenta, sin contar tarjeta"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      margin: "5px 0 18px"
-    }
-  }, /*#__PURE__*/React.createElement(Monto, {
-    v: totales.saldo,
-    size: 38,
-    weight: 600,
-    color: totales.saldo >= 0 ? C.ink : C.out
-  })), /*#__PURE__*/React.createElement(RepartoDelMes, {
-    totales: totales
-  })), /*#__PURE__*/React.createElement(Panel, {
-    style: {
-      marginTop: 12
+      marginBottom: 16
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-between",
-    style: {
-      marginBottom: 12
-    }
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 14.5,
-      fontWeight: 700
-    }
-  }, "Nivel ", juego.nivel + 1, ", ", juego.nombreNivel.toLowerCase()), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: C.muted,
-      marginTop: 3
-    }
-  }, juego.desbloqueados.length, " de ", LOGROS.length, " logros")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      textAlign: "right",
-      flexShrink: 0,
-      paddingLeft: 12
-    }
-  }, (db.juego.dias || 0) > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-baseline",
-    style: {
-      gap: 5,
-      justifyContent: "flex-end"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: MONO,
-      fontSize: 24,
-      fontWeight: 700,
-      color: C.gold
-    }
-  }, db.juego.dias), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 12.5,
-      color: C.muted
-    }
-  }, db.juego.dias === 1 ? "día" : "días")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11.5,
-      color: C.muted
-    }
-  }, "seguidos cargando")) : /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 12.5,
-      color: C.muted,
-      maxWidth: 110,
-      lineHeight: 1.4
-    }
-  }, "Anotá algo hoy y arrancás la racha."))), /*#__PURE__*/React.createElement(Barra, {
-    pct: juego.progreso,
-    color: C.ink
-  })), db.inversiones.length > 0 && /*#__PURE__*/React.createElement(Panel, {
-    style: {
-      marginTop: 12
-    },
-    onClick: () => setTab("invertir")
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-start justify-between"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 15,
       fontWeight: 700
     }
-  }, "Tu plata invertida"), /*#__PURE__*/React.createElement("div", {
+  }, MESES[cur.m]), esMesActual && /*#__PURE__*/React.createElement("div", {
     style: {
-      marginTop: 4
+      fontSize: 11.5,
+      color: C.muted
+    }
+  }, "día ", diaDeHoy, " de ", diasDelMes)), !hayMes ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13.5,
+      color: C.muted,
+      lineHeight: 1.5
+    }
+  }, "Todavía no hay movimientos en ", MESES[cur.m], ". Tocá el + para arrancar.") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: C.muted
+    }
+  }, falta > 0 ? "Te falta cubrir" : "Te sobra"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      margin: "4px 0 10px"
     }
   }, /*#__PURE__*/React.createElement(Monto, {
-    v: cartera.valor,
-    size: 26,
+    v: falta > 0 ? falta : sobra,
+    size: 38,
     weight: 600,
-    color: C.inv
-  })), /*#__PURE__*/React.createElement("div", {
+    color: falta > 0 ? C.gold : C.in
+  })), /*#__PURE__*/React.createElement(Barra, {
+    pct: cubierto,
+    color: falta > 0 ? C.gold : C.in,
+    alto: 8
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 12,
+      fontSize: 12.5,
       color: C.muted,
-      marginTop: 4
+      lineHeight: 1.45,
+      margin: "9px 0 18px"
     }
-  }, "pusiste ", fmt(cartera.capital), " · ganaste ", fmt(cartera.valor - cartera.capital))), /*#__PURE__*/React.createElement("div", {
+  }, "Entró ", fmt(totales.ing), " de ", fmt(aCubrir), " que tenés que cubrir este mes."), /*#__PURE__*/React.createElement(RepartoDelMes, {
+    totales: totales,
+    sinBarra: true
+  }))), fijosDelMes.length > 0 && /*#__PURE__*/React.createElement(Panel, {
     style: {
-      textAlign: "right"
+      marginTop: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline justify-between"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700
+    }
+  }, "Gastos fijos de ", MESES[cur.m]), /*#__PURE__*/React.createElement(Monto, {
+    v: totales.fijo,
+    size: 15,
+    weight: 600
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline justify-between",
+    style: {
+      marginTop: 4,
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement(Nota, {
+    style: {
+      marginBottom: 0
+    }
+  }, fijosDelMes.length, " conceptos que vuelven todos los meses solos."), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setVerFijos(!verFijos),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: C.inv,
+      fontSize: 12.5,
+      fontWeight: 600,
+      cursor: "pointer",
+      padding: 0,
+      flexShrink: 0
+    }
+  }, verFijos ? "Ocultar" : "Ver cuáles")), verFijos && fijosDelMes.map(it => /*#__PURE__*/React.createElement("div", {
+    key: it._id,
+    onClick: () => setDetalle(db.movs.find(m => m.id === it.id)),
+    className: "flex items-center justify-between",
+    style: {
+      padding: "9px 0",
+      borderTop: `1px solid ${C.line}`,
+      gap: 10,
+      cursor: "pointer"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 12,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13.5,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, it.cat || it.desc), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
       color: C.muted
     }
-  }, "Rinde por mes"), /*#__PURE__*/React.createElement("div", {
+  }, "el ", it._dia, " de cada mes")), /*#__PURE__*/React.createElement(Monto, {
+    v: it._monto,
+    size: 14,
+    weight: 600
+  })))), tarjetasMes.length > 0 && /*#__PURE__*/React.createElement(Panel, {
     style: {
-      marginTop: 4,
-      fontFamily: MONO,
-      fontSize: 17,
-      fontWeight: 600,
-      color: C.in
+      marginTop: 12
+    },
+    onClick: () => setTab("tarjetas")
+  }, /*#__PURE__*/React.createElement(Titulo, null, "Resúmenes de ", MESES[cur.m]), tarjetasMes.map(t => /*#__PURE__*/React.createElement("div", {
+    key: t.id,
+    className: "flex items-center justify-between",
+    style: {
+      padding: "9px 0",
+      borderTop: `1px solid ${C.line}`
     }
-  }, fmt(cartera.mensual))))), deuda > 0 && /*#__PURE__*/React.createElement(Panel, {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      fontWeight: 600
+    }
+  }, t.nombre), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.muted
+    }
+  }, "vence el ", t.vence || "—")), /*#__PURE__*/React.createElement(Monto, {
+    v: t.tot,
+    size: 16,
+    weight: 600
+  })))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 22
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline justify-between",
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700
+    }
+  }, "Lo último que cargaste"), cargados.length > 7 && /*#__PURE__*/React.createElement("button", {
+    onClick: () => setTab("movs"),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: C.inv,
+      fontSize: 12.5,
+      fontWeight: 600,
+      cursor: "pointer",
+      padding: 0
+    }
+  }, "Ver los ", cargados.length)), cargados.length === 0 ? /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      textAlign: "center",
+      padding: 28,
+      color: C.muted,
+      fontSize: 14,
+      lineHeight: 1.5
+    }
+  }, "Todavía no cargaste nada en ", MESES[cur.m], ".", /*#__PURE__*/React.createElement("br", null), "Tocá el + para arrancar.") : /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      padding: "4px 16px"
+    }
+  }, cargados.slice(0, 7).map((it, i) => /*#__PURE__*/React.createElement(Fila, {
+    key: it._id,
+    it: it,
+    db: db,
+    onClick: () => {
+      if (it.tipo !== "ahorro") setDetalle(db.movs.find(m => m.id === it.id));
+    },
+    primera: i === 0
+  })))), porCat.length > 0 && /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      marginTop: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline justify-between",
+    style: {
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700
+    }
+  }, "Lo que más pesó"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setTab("finanzas"),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: C.inv,
+      fontSize: 12.5,
+      fontWeight: 600,
+      cursor: "pointer",
+      padding: 0
+    }
+  }, "Ver todo")), porCat.slice(0, 4).map(([cat, v], i) => /*#__PURE__*/React.createElement("div", {
+    key: cat,
+    style: {
+      marginBottom: i === Math.min(3, porCat.length - 1) ? 0 : 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between",
+    style: {
+      marginBottom: 5,
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13.5,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, cat), /*#__PURE__*/React.createElement(Monto, {
+    v: v,
+    size: 13,
+    color: C.muted
+  })), /*#__PURE__*/React.createElement(Barra, {
+    pct: v / maxCat * 100,
+    color: C.out,
+    alto: 5
+  })))), deuda > 0 && /*#__PURE__*/React.createElement(Panel, {
     style: {
       marginTop: 12
     }
@@ -2107,129 +2248,110 @@ function Inicio({
       fontSize: 9,
       color: C.muted
     }
-  }, i % 2 === 0 ? MES_CORTO[p.m] : ""))))), tarjetasMes.length > 0 && /*#__PURE__*/React.createElement(Panel, {
+  }, i % 2 === 0 ? MES_CORTO[p.m] : ""))))), db.inversiones.length > 0 && /*#__PURE__*/React.createElement(Panel, {
     style: {
       marginTop: 12
     },
-    onClick: () => setTab("tarjetas")
-  }, /*#__PURE__*/React.createElement(Titulo, null, "Resúmenes de ", MESES[cur.m]), tarjetasMes.map(t => /*#__PURE__*/React.createElement("div", {
-    key: t.id,
+    onClick: () => setTab("invertir")
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-start justify-between"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700
+    }
+  }, "Tu plata invertida"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 4
+    }
+  }, /*#__PURE__*/React.createElement(Monto, {
+    v: cartera.valor,
+    size: 26,
+    weight: 600,
+    color: C.inv
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: C.muted,
+      marginTop: 4
+    }
+  }, "pusiste ", fmt(cartera.capital), " · ganaste ", fmt(cartera.valor - cartera.capital))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "right"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: C.muted
+    }
+  }, "Rinde por mes"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 4,
+      fontFamily: MONO,
+      fontSize: 17,
+      fontWeight: 600,
+      color: C.in
+    }
+  }, fmt(cartera.mensual))))), /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      marginTop: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
     className: "flex items-center justify-between",
     style: {
-      padding: "9px 0",
-      borderTop: `1px solid ${C.line}`
+      marginBottom: 12
     }
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: 14,
-      fontWeight: 600
-    }
-  }, t.nombre), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 11,
-      color: C.muted
-    }
-  }, "vence el ", t.vence || "—")), /*#__PURE__*/React.createElement(Monto, {
-    v: t.tot,
-    size: 16,
-    weight: 600
-  })))), porCat.length > 0 && /*#__PURE__*/React.createElement(Panel, {
-    style: {
-      marginTop: 12
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-baseline justify-between",
-    style: {
-      marginBottom: 14
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 15,
+      fontSize: 14.5,
       fontWeight: 700
     }
-  }, "Lo que más pesó"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setTab("finanzas"),
+  }, "Nivel ", juego.nivel + 1, ", ", juego.nombreNivel.toLowerCase()), /*#__PURE__*/React.createElement("div", {
     style: {
-      border: "none",
-      background: "transparent",
-      color: C.inv,
-      fontSize: 12.5,
-      fontWeight: 600,
-      cursor: "pointer",
-      padding: 0
+      fontSize: 12,
+      color: C.muted,
+      marginTop: 3
     }
-  }, "Ver todo")), porCat.slice(0, 4).map(([cat, v], i) => /*#__PURE__*/React.createElement("div", {
-    key: cat,
+  }, juego.desbloqueados.length, " de ", LOGROS.length, " logros")), /*#__PURE__*/React.createElement("div", {
     style: {
-      marginBottom: i === Math.min(3, porCat.length - 1) ? 0 : 12
+      textAlign: "right",
+      flexShrink: 0,
+      paddingLeft: 12
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-between",
+  }, (db.juego.dias || 0) > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline",
     style: {
-      marginBottom: 5,
-      gap: 10
+      gap: 5,
+      justifyContent: "flex-end"
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      fontSize: 13.5,
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap"
+      fontFamily: MONO,
+      fontSize: 24,
+      fontWeight: 700,
+      color: C.gold
     }
-  }, cat), /*#__PURE__*/React.createElement(Monto, {
-    v: v,
-    size: 13,
-    color: C.muted
-  })), /*#__PURE__*/React.createElement(Barra, {
-    pct: v / maxCat * 100,
-    color: C.out,
-    alto: 5
-  })))), /*#__PURE__*/React.createElement("div", {
+  }, db.juego.dias), /*#__PURE__*/React.createElement("span", {
     style: {
-      marginTop: 22
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-baseline justify-between",
-    style: {
-      marginBottom: 10
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 15,
-      fontWeight: 700
-    }
-  }, "Lo último que cargaste"), cargados.length > 7 && /*#__PURE__*/React.createElement("button", {
-    onClick: () => setTab("movs"),
-    style: {
-      border: "none",
-      background: "transparent",
-      color: C.inv,
       fontSize: 12.5,
-      fontWeight: 600,
-      cursor: "pointer",
-      padding: 0
+      color: C.muted
     }
-  }, "Ver los ", cargados.length)), cargados.length === 0 ? /*#__PURE__*/React.createElement(Panel, {
+  }, db.juego.dias === 1 ? "día" : "días")), /*#__PURE__*/React.createElement("div", {
     style: {
-      textAlign: "center",
-      padding: 28,
+      fontSize: 11.5,
+      color: C.muted
+    }
+  }, "seguidos cargando")) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
       color: C.muted,
-      fontSize: 14,
-      lineHeight: 1.5
+      maxWidth: 110,
+      lineHeight: 1.4
     }
-  }, "Todavía no cargaste nada en ", MESES[cur.m], ".", /*#__PURE__*/React.createElement("br", null), "Tocá el + para arrancar.") : /*#__PURE__*/React.createElement(Panel, {
-    style: {
-      padding: "4px 16px"
-    }
-  }, cargados.slice(0, 7).map((it, i) => /*#__PURE__*/React.createElement(Fila, {
-    key: it._id,
-    it: it,
-    db: db,
-    onClick: () => {
-      if (it.tipo !== "ahorro") setDetalle(db.movs.find(m => m.id === it.id));
-    },
-    primera: i === 0
-  })))));
+  }, "Anotá algo hoy y arrancás la racha."))), /*#__PURE__*/React.createElement(Barra, {
+    pct: juego.progreso,
+    color: C.ink
+  })));
 }
 
 /* ============================ Fila ============================ */
@@ -5770,6 +5892,5 @@ function Detalle({
     }
   }, "Eliminar")));
 }
-ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));</script>
-</body>
+ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));</script></body>
 </html>
