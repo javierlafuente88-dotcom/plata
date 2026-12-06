@@ -132,6 +132,15 @@ const ICONO = {
 };
 const iconoDe = c => ICONO[c] || "✳️";
 const ICONO_MEDIO = { efectivo: "💵", debito: "💳", transferencia: "🔁", tarjeta: "💳" };
+
+/* Mucho de lo viejo se cargó sin categoría, con el nombre escrito a mano y
+   como venga: "Cafe", "cafe", "Café". Si ese nombre es el de una categoría,
+   le pongo igual su dibujo. */
+const sinTildes = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const ICONO_POR_NOMBRE = Object.keys(ICONO).reduce((m, k) => {
+  m[sinTildes(k)] = ICONO[k];
+  return m;
+}, {});
 const CAT_GASTO = [...CAT_FIJOS, ...CAT_VARIOS];
 const esFija = cat => CAT_FIJOS.indexOf(cat) > -1;
 const CAT_INGRESO = ["Comisiones", "Renovaciones", "Cobranzas", "Bonos y premios", "Otros ingresos"];
@@ -2442,7 +2451,8 @@ function Fila({
      de que existieran las categorías del día a día), el dibujo pasa a ser el
      del medio de pago: un resumen de tarjeta se reconoce igual. */
   const catUtil = it.cat && it.cat !== "Otros" && it.cat !== "Otros ingresos" && ICONO[it.cat];
-  const icono = esAho ? "🏦" : catUtil ? ICONO[it.cat] : esIng ? "💰" : ICONO_MEDIO[it.medio] || "✳️";
+  const porNombre = catUtil ? null : ICONO_POR_NOMBRE[sinTildes(it.desc)];
+  const icono = esAho ? "🏦" : catUtil ? ICONO[it.cat] : porNombre ? porNombre : esIng ? "💰" : ICONO_MEDIO[it.medio] || "✳️";
 
   /* El titulo es lo que escribiste; si no escribiste nada, la categoría.
      Y entonces no la repito abajo. */
