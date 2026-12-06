@@ -5500,7 +5500,8 @@ function CargaRapida({
   }, [db.movs, f.tipo]);
   const grilla = useMemo(() => {
     const base = esIngreso ? CAT_INGRESO : verFijos ? CAT_FIJOS : CAT_VARIOS;
-    return [...base].sort((a, b) => (usadas.get(b) || 0) - (usadas.get(a) || 0));
+    const peso = c => c === "Otros" || c === "Otros ingresos" ? -1 : usadas.get(c) || 0;
+    return [...base].sort((a, b) => peso(b) - peso(a));
   }, [esIngreso, verFijos, usadas]);
 
   /* Descripciones que ya escribiste con esa categoría: un toque y queda. */
@@ -5946,7 +5947,7 @@ const PASOS_GUIA = [{
 }, {
   icono: "➕",
   titulo: "Anotá apenas gastás",
-  texto: "Tocá el botón verde de abajo a la derecha. Tecleás el monto, tocás el dibujo de en qué fue y guardás. Tres toques y listo."
+  texto: "Tocá el + de abajo a la derecha. Tecleás el monto, tocás el dibujo de en qué fue y guardás. Tres toques y listo."
 }, {
   icono: "🔁",
   titulo: "Los fijos se cargan solos",
