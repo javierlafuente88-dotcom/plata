@@ -2425,6 +2425,8 @@ function Inicio({
 }
 
 /* ============================ Fila ============================ */
+/* Una fila de movimiento. El dibujo de la categoría va adelante: en una lista
+   larga se reconoce el gasto por la forma antes de leer una sola palabra. */
 function Fila({
   it,
   db,
@@ -2435,18 +2437,42 @@ function Fila({
   const tj = it.medio === "tarjeta" ? db.tarjetas.find(t => t.id === it.tarjetaId) : null;
   const esIng = it.tipo === "ingreso";
   const esAho = it.tipo === "ahorro";
+  const tono = esIng ? C.in : esAho ? C.inv : it._rec ? C.apagado : C.out;
+  const icono = esAho ? "🏦" : iconoDe(it.cat);
+
+  /* El titulo es lo que escribiste; si no escribiste nada, la categoría.
+     Y entonces no la repito abajo. */
+  const titulo = it.desc || it.cia || it.cat || "Sin detalle";
+  const repiteCat = titulo === it.cat;
+  const abajo = esAho ? it.cat : [esIng ? it.cia : null, repiteCat ? null : it.cat, tj ? tj.nombre : null, it._cuota ? `cuota ${it._cuota}` : it._rec ? "todos los meses" : (MEDIOS.find(m => m.id === it.medio) || {}).label].filter(Boolean).join(" · ");
   return /*#__PURE__*/React.createElement("div", {
     onClick: onClick,
-    className: "flex items-center justify-between",
+    className: "flex items-center",
     style: {
-      padding: "12px 0",
+      padding: "11px 0",
       borderTop: primera ? "none" : `1px solid ${C.line}`,
       cursor: "pointer",
-      gap: 10
+      gap: 11
     }
   }, /*#__PURE__*/React.createElement("div", {
+    "aria-hidden": "true",
     style: {
-      minWidth: 0
+      width: 34,
+      height: 34,
+      borderRadius: 11,
+      flexShrink: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontSize: 17,
+      lineHeight: 1,
+      background: tono + "14",
+      border: `1px solid ${tono}33`
+    }
+  }, icono), /*#__PURE__*/React.createElement("div", {
+    style: {
+      minWidth: 0,
+      flex: 1
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -2456,16 +2482,20 @@ function Fila({
       textOverflow: "ellipsis",
       whiteSpace: "nowrap"
     }
-  }, it.desc || it.cia || it.cat || "Sin detalle"), /*#__PURE__*/React.createElement("div", {
+  }, titulo), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 11.5,
       color: C.muted,
-      marginTop: 2
+      marginTop: 2,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
     }
-  }, esAho ? it.cat : [esIng ? it.cia : null, it.cat, tj ? tj.nombre : null, it._cuota ? `cuota ${it._cuota}` : it._rec ? "fijo mensual" : (MEDIOS.find(m => m.id === it.medio) || {}).label].filter(Boolean).join(" · "))), /*#__PURE__*/React.createElement("div", {
+  }, abajo)), /*#__PURE__*/React.createElement("div", {
     style: {
       textAlign: "right",
-      whiteSpace: "nowrap"
+      whiteSpace: "nowrap",
+      flexShrink: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
