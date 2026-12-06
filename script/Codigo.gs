@@ -498,7 +498,9 @@ function esDeTarjetaGS_(cat) {
   }
   return false;
 }
-var CAT_VARIOS_GS = ['Salidas', 'Café', 'Otros'];
+var CAT_VARIOS_GS = ['Súper', 'Comida', 'Transporte', 'Café', 'Salidas',
+                     'Farmacia', 'Salud', 'Casa', 'Ropa', 'Regalos',
+                     'Mascota', 'Otros'];
 
 /* Lo cargado antes traía otras categorías. Las traduzco al vuelo para que
    el cuadro se lea parejo, sin tocar los movimientos ya guardados. */
@@ -508,10 +510,8 @@ var EQUIVALENCIAS = {
   'Comida y salidas': 'Salidas',
   'Ocio': 'Salidas',
   'Servicios': 'Otros',
-  'Salud': 'Otros',
-  'Auto': 'Otros',
+  'Auto': 'Transporte',
   'Tecnología': 'Otros',
-  'Ropa': 'Otros',
   'Educación': 'Otros'
 };
 

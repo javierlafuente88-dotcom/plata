@@ -118,7 +118,20 @@ const MES_CORTO = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep"
 /* Los gastos se piensan en dos grupos, igual que en la planilla:
    los que vuelven todos los meses y los del día a día. */
 const CAT_FIJOS = ["Celular", "Internet", "Empleada", "Almacén", "Luz", "Gas", "Tarjeta Naranja", "Tarjeta BBVA", "Tarjeta Galicia", "Nafta", "Crédito casa", "Seguro de retiro", "Deportes", "Juan Pablo", "Impuestos"];
-const CAT_VARIOS = ["Salidas", "Café", "Otros"];
+const CAT_VARIOS = ["Súper", "Comida", "Transporte", "Café", "Salidas", "Farmacia", "Salud", "Casa", "Ropa", "Regalos", "Mascota", "Otros"];
+
+/* Un dibujo por categoría: en el celular se reconoce antes el dibujo que la
+   palabra, y cargar un gasto deja de ser leer una lista de veinte nombres. */
+const ICONO = {
+  "Celular": "📱", "Internet": "📶", "Empleada": "🧹", "Almacén": "🥫", "Luz": "💡", "Gas": "🔥",
+  "Tarjeta Naranja": "💳", "Tarjeta BBVA": "💳", "Tarjeta Galicia": "💳", "Nafta": "⛽",
+  "Crédito casa": "🏦", "Seguro de retiro": "🛡️", "Deportes": "🏃", "Juan Pablo": "👤", "Impuestos": "🧾",
+  "Súper": "🛒", "Comida": "🍽️", "Transporte": "🚕", "Café": "☕", "Salidas": "🍻", "Farmacia": "💊",
+  "Salud": "🩺", "Casa": "🔧", "Ropa": "👕", "Regalos": "🎁", "Mascota": "🐾", "Otros": "✳️",
+  "Comisiones": "🤝", "Renovaciones": "🔁", "Cobranzas": "📥", "Bonos y premios": "🏆", "Otros ingresos": "✳️"
+};
+const iconoDe = c => ICONO[c] || "✳️";
+const ICONO_MEDIO = { efectivo: "💵", debito: "💳", transferencia: "🔁", tarjeta: "💳" };
 const CAT_GASTO = [...CAT_FIJOS, ...CAT_VARIOS];
 const esFija = cat => CAT_FIJOS.indexOf(cat) > -1;
 const CAT_INGRESO = ["Comisiones", "Renovaciones", "Cobranzas", "Bonos y premios", "Otros ingresos"];
@@ -159,6 +172,7 @@ const TIPOS_INV = [{
   label: "Otro"
 }];
 const KEY = "plata:v2";
+const KEY_GUIA = "plata:guia-vista";
 
 /* ============================ Helpers ============================ */
 const pad = n => String(n).padStart(2, "0");
@@ -929,6 +943,21 @@ function App() {
     m: hoy.getMonth()
   });
   const [form, setForm] = useState(null);
+  const [rapido, setRapido] = useState(null);
+  /* El recorrido de la primera vez. Se guarda aparte de los datos para que no
+     viaje a la planilla ni vuelva a aparecer al sincronizar. */
+  const [guia, setGuia] = useState(false);
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(KEY_GUIA)) setGuia(true);
+    } catch (e) {}
+  }, []);
+  const cerrarGuia = () => {
+    setGuia(false);
+    try {
+      localStorage.setItem(KEY_GUIA, "1");
+    } catch (e) {}
+  };
   const [detalle, setDetalle] = useState(null);
   const [ajustes, setAjustes] = useState(false);
   const [festejo, setFestejo] = useState(null);
@@ -1309,7 +1338,7 @@ function App() {
     onBorrarMeta: borrarMeta,
     onImportar: importarMovs
   })), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setForm({
+    onClick: () => setRapido({
       id: uid(),
       tipo: "gasto",
       monto: "",
@@ -1396,11 +1425,25 @@ function App() {
       background: tab === t.id ? C.gold : "transparent",
       margin: "5px auto 0"
     }
-  })))))), form && /*#__PURE__*/React.createElement(FormMov, {
+  })))))), rapido && /*#__PURE__*/React.createElement(CargaRapida, {
+    mov: rapido,
+    db: db,
+    onCancel: () => setRapido(null),
+    onSave: m => {
+      guardarMov(m);
+      setRapido(null);
+    },
+    onAvanzado: f => {
+      setRapido(null);
+      setForm(f);
+    }
+  }), form && /*#__PURE__*/React.createElement(FormMov, {
     mov: form,
     db: db,
     onCancel: () => setForm(null),
     onSave: guardarMov
+  }), guia && /*#__PURE__*/React.createElement(Guia, {
+    onClose: cerrarGuia
   }), detalle && /*#__PURE__*/React.createElement(Detalle, {
     mov: detalle,
     db: db,
@@ -1416,7 +1459,11 @@ function App() {
     onClose: () => setAjustes(false),
     sync: sync,
     correrSync: correrSync,
-    setSync: setSync
+    setSync: setSync,
+    onVerGuia: () => {
+      setAjustes(false);
+      setGuia(true);
+    }
   }), festejo && /*#__PURE__*/React.createElement("div", {
     onClick: () => setFestejo(null),
     style: {
@@ -1972,9 +2019,20 @@ function Inicio({
   }, "Todavía no hay movimientos en ", MESES[cur.m], ". Tocá el + para arrancar.") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 13,
+      color: C.muted,
+      display: "flex",
+      alignItems: "center",
+      gap: 7,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement("span", null, falta > 0 ? "Te falta cubrir" : "Te sobra"), /*#__PURE__*/React.createElement(Explica, {
+    titulo: "este número"
+  }, falta > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, "Sumo todo lo que tenés que pagar este mes (los fijos, lo del día a día y lo que apartaste) y le resto lo que ya entró. Lo que ves es lo que todavía falta que entre para llegar. Baja solo a medida que cobrás.", /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 7,
       color: C.muted
     }
-  }, falta > 0 ? "Te falta cubrir" : "Te sobra"), /*#__PURE__*/React.createElement("div", {
+  }, "La tarjeta de crédito no está acá: va aparte, abajo, porque se paga con el resumen.")) : "Ya entró más plata de la que tenías que cubrir este mes. Esto es lo que sobró.")), /*#__PURE__*/React.createElement("div", {
     style: {
       margin: "4px 0 10px"
     }
@@ -2002,13 +2060,20 @@ function Inicio({
       marginTop: 12
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-baseline justify-between"
+    className: "flex items-baseline justify-between",
+    style: {
+      flexWrap: "wrap"
+    }
   }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center",
     style: {
       fontSize: 15,
-      fontWeight: 700
+      fontWeight: 700,
+      gap: 7
     }
-  }, "Gastos fijos de ", MESES[cur.m]), /*#__PURE__*/React.createElement(Monto, {
+  }, "Gastos fijos de ", MESES[cur.m], /*#__PURE__*/React.createElement(Explica, {
+    titulo: "los gastos fijos"
+  }, "Son los que vuelven todos los meses: la luz, el celular, el crédito de la casa. Los cargás una sola vez, marcados como «se repite», y desde ahí aparecen solos en cada mes sin que tengas que anotarlos de nuevo.")), /*#__PURE__*/React.createElement(Monto, {
     v: totales.fijo,
     size: 15,
     weight: 600
@@ -2195,9 +2260,14 @@ function Inicio({
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 15,
-      fontWeight: 700
+      fontWeight: 700,
+      display: "flex",
+      alignItems: "center",
+      gap: 7
     }
-  }, "Ya está comprometido"), /*#__PURE__*/React.createElement("div", {
+  }, "Ya está comprometido", /*#__PURE__*/React.createElement(Explica, {
+    titulo: "lo comprometido"
+  }, "Todo lo que compraste en cuotas y todavía no terminaste de pagar, sumando de este mes en adelante. No es plata que debas hoy: es la que ya tiene dueño en los próximos resúmenes.")), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 4
     }
@@ -3880,7 +3950,8 @@ function Ajustes({
   onClose,
   sync,
   correrSync,
-  setSync
+  setSync,
+  onVerGuia
 }) {
   const [confirmar, setConfirmar] = useState(false);
   const [copia, setCopia] = useState(null); // contenido leído del archivo
@@ -4007,6 +4078,16 @@ function Ajustes({
     onClose: onClose,
     titulo: "Ajustes"
   }, /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement(Titulo, null, "¿Cómo se usa?"), /*#__PURE__*/React.createElement(Nota, null, "Cinco pantallas cortas que explican para qué sirve cada cosa."), /*#__PURE__*/React.createElement(Boton, {
+    onClick: onVerGuia,
+    style: {
+      width: "100%",
+      marginTop: 10
+    }
+  }, "Ver el recorrido de nuevo")), /*#__PURE__*/React.createElement(Panel, {
     style: {
       marginBottom: 12
     }
@@ -5307,6 +5388,672 @@ function cargarPDFjs() {
 }
 
 /* ============================ Formulario de movimiento ============================ */
+/* ====================== Carga rápida ======================
+   Anotar un gasto del día tiene que ser cuestión de segundos: se teclea el
+   monto en un teclado propio (así el celular no abre el suyo y salta la
+   pantalla), se toca un dibujo y se guarda. Todo lo demás — fecha, medio,
+   cuotas — ya viene puesto con lo más probable y se cambia si hace falta. */
+
+function Tecla({
+  children,
+  onClick,
+  grande
+}) {
+  return /*#__PURE__*/React.createElement("button", {
+    onClick: onClick,
+    style: {
+      border: "none",
+      background: "transparent",
+      fontFamily: MONO,
+      fontSize: grande ? 20 : 25,
+      fontWeight: 600,
+      color: C.ink,
+      padding: "14px 0",
+      borderRadius: 12,
+      cursor: "pointer"
+    }
+  }, children);
+}
+
+/* El dibujo grande con el nombre abajo: se lee de un vistazo, sin leer. */
+function Baldosa({
+  icono,
+  nombre,
+  activa,
+  color,
+  onClick
+}) {
+  return /*#__PURE__*/React.createElement("button", {
+    onClick: onClick,
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+      padding: "10px 2px 8px",
+      borderRadius: 14,
+      cursor: "pointer",
+      border: `1.5px solid ${activa ? color : C.line}`,
+      background: activa ? color : C.card,
+      color: activa ? "#fff" : C.ink,
+      minHeight: 72
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 22,
+      lineHeight: 1
+    }
+  }, icono), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: SANS,
+      fontSize: 10.5,
+      fontWeight: 600,
+      lineHeight: 1.15,
+      textAlign: "center",
+      color: activa ? "#fff" : C.muted
+    }
+  }, nombre));
+}
+function CargaRapida({
+  mov,
+  db,
+  onCancel,
+  onSave,
+  onAvanzado
+}) {
+  const [f, setF] = useState({
+    ...mov
+  });
+  const [paso, setPaso] = useState(aNumero(mov.monto) > 0 ? 2 : 1);
+  const [verDetalle, setVerDetalle] = useState(!!mov.desc);
+  const [verFijos, setVerFijos] = useState(false);
+  const set = (k, v) => setF(p => ({
+    ...p,
+    [k]: v
+  }));
+  const monto = aNumero(f.monto);
+  const esTarjeta = f.medio === "tarjeta";
+  const esIngreso = f.tipo === "ingreso";
+  const acento = esIngreso ? C.in : C.out;
+  const valorCuota = esTarjeta && Number(f.cuotas) > 1 ? monto / Number(f.cuotas) : 0;
+  const listo = monto > 0 && !!f.cat && (!esTarjeta || !!f.tarjetaId);
+
+  /* Teclado propio: se arma el número como texto de dígitos y se muestra con
+     puntos de miles, igual que se lee en la calle. */
+  const digitos = String(f.monto || "").replace(/\D/g, "");
+  const teclear = d => {
+    const n = (digitos + d).replace(/^0+/, "").slice(0, 12);
+    set("monto", n ? nfEdit.format(Number(n)) : "");
+  };
+  const borrarUno = () => {
+    const n = digitos.slice(0, -1);
+    set("monto", n ? nfEdit.format(Number(n)) : "");
+  };
+
+  /* Lo que más repite va primero: si cargás café todas las mañanas, el café
+     tiene que estar arriba de todo y no perdido entre veinte dibujos. */
+  const usadas = useMemo(() => {
+    const cuenta = new Map();
+    (db.movs || []).filter(m => m.tipo === f.tipo && m.cat).slice(-120).forEach(m => cuenta.set(m.cat, (cuenta.get(m.cat) || 0) + 1));
+    return cuenta;
+  }, [db.movs, f.tipo]);
+  const grilla = useMemo(() => {
+    const base = esIngreso ? CAT_INGRESO : verFijos ? CAT_FIJOS : CAT_VARIOS;
+    return [...base].sort((a, b) => (usadas.get(b) || 0) - (usadas.get(a) || 0));
+  }, [esIngreso, verFijos, usadas]);
+
+  /* Descripciones que ya escribiste con esa categoría: un toque y queda. */
+  const sugeridas = useMemo(() => {
+    if (!f.cat) return [];
+    const cuenta = new Map();
+    (db.movs || []).filter(m => m.cat === f.cat && m.desc && m.desc.trim()).forEach(m => {
+      const k = m.desc.trim();
+      cuenta.set(k, (cuenta.get(k) || 0) + 1);
+    });
+    return Array.from(cuenta.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]);
+  }, [db.movs, f.cat]);
+  const fechaCorta = s => {
+    if (s === hoyStr()) return "hoy";
+    const ayer = new Date();
+    ayer.setDate(ayer.getDate() - 1);
+    const a = `${ayer.getFullYear()}-${pad(ayer.getMonth() + 1)}-${pad(ayer.getDate())}`;
+    if (s === a) return "ayer";
+    const d = aDate(s);
+    return `${d.getDate()}/${pad(d.getMonth() + 1)}`;
+  };
+  const diaAtras = n => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+  const guardar = () => onSave({
+    ...f,
+    monto,
+    desc: (f.desc || "").trim(),
+    tarjetaId: esTarjeta ? f.tarjetaId : "",
+    cuotas: esTarjeta ? Number(f.cuotas) : 1,
+    recurrente: esTarjeta ? false : esFija(f.cat)
+  });
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: onCancel,
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(20,32,28,.45)",
+      zIndex: 40,
+      display: "flex",
+      alignItems: "flex-end",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    onClick: e => e.stopPropagation(),
+    style: {
+      background: C.paper,
+      width: "100%",
+      maxWidth: 460,
+      borderRadius: "18px 18px 0 0",
+      padding: "16px 16px calc(14px + env(safe-area-inset-bottom))",
+      maxHeight: "94vh",
+      display: "flex",
+      flexDirection: "column"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between",
+    style: {
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 17,
+      fontWeight: 700
+    }
+  }, esIngreso ? "Entró plata" : "Gastaste plata"), /*#__PURE__*/React.createElement("button", {
+    onClick: onCancel,
+    "aria-label": "Cerrar",
+    style: {
+      border: "none",
+      background: "transparent",
+      fontSize: 24,
+      color: C.muted,
+      cursor: "pointer"
+    }
+  }, "×")), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 8,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    onClick: () => setF(p => ({
+      ...p,
+      tipo: "gasto",
+      cat: "",
+      medio: p.medio === "transferencia" ? "efectivo" : p.medio
+    })),
+    style: {
+      flex: 1,
+      background: !esIngreso ? C.out : "transparent",
+      borderColor: !esIngreso ? C.out : C.line,
+      color: !esIngreso ? "#fff" : C.muted
+    }
+  }, "Salió"), /*#__PURE__*/React.createElement(Boton, {
+    onClick: () => setF(p => ({
+      ...p,
+      tipo: "ingreso",
+      cat: "",
+      medio: "transferencia"
+    })),
+    style: {
+      flex: 1,
+      background: esIngreso ? C.in : "transparent",
+      borderColor: esIngreso ? C.in : C.line,
+      color: esIngreso ? "#fff" : C.muted
+    }
+  }, "Entró")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setPaso(1),
+    style: {
+      border: `1px solid ${paso === 1 ? acento : C.line}`,
+      background: C.card,
+      borderRadius: 14,
+      padding: "10px 16px",
+      marginBottom: 12,
+      cursor: "pointer",
+      textAlign: "left",
+      width: "100%"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.muted,
+      fontWeight: 600,
+      letterSpacing: ".04em",
+      textTransform: "uppercase"
+    }
+  }, "Cuánto"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: MONO,
+      fontSize: 34,
+      fontWeight: 600,
+      color: monto > 0 ? acento : C.line,
+      lineHeight: 1.2
+    }
+  }, "$", digitos ? nfEdit.format(Number(digitos)) : "0")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      overflowY: "auto",
+      flex: 1,
+      margin: "0 -2px",
+      padding: "0 2px"
+    }
+  }, paso === 1 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(3, 1fr)",
+      gap: 6,
+      background: C.card,
+      border: `1px solid ${C.line}`,
+      borderRadius: 14,
+      padding: 8,
+      marginBottom: 12
+    }
+  }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => /*#__PURE__*/React.createElement(Tecla, {
+    key: n,
+    onClick: () => teclear(String(n))
+  }, n)), /*#__PURE__*/React.createElement(Tecla, {
+    grande: true,
+    onClick: () => teclear("000")
+  }, "000"), /*#__PURE__*/React.createElement(Tecla, {
+    onClick: () => teclear("0")
+  }, "0"), /*#__PURE__*/React.createElement(Tecla, {
+    grande: true,
+    onClick: borrarUno
+  }, "⌫")), /*#__PURE__*/React.createElement(Boton, {
+    tone: "solid",
+    disabled: monto <= 0,
+    onClick: () => setPaso(2),
+    style: {
+      width: "100%",
+      padding: "15px 14px",
+      fontSize: 15.5
+    }
+  }, "Seguir")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: C.muted,
+      marginBottom: 7
+    }
+  }, esIngreso ? "¿De qué es?" : "¿En qué fue?"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(4, 1fr)",
+      gap: 7,
+      marginBottom: 10
+    }
+  }, grilla.map(c => /*#__PURE__*/React.createElement(Baldosa, {
+    key: c,
+    icono: iconoDe(c),
+    nombre: c,
+    activa: f.cat === c,
+    color: esIngreso ? C.in : esFija(c) ? C.apagado : C.out,
+    onClick: () => set("cat", f.cat === c ? "" : c)
+  }))), !esIngreso && /*#__PURE__*/React.createElement("button", {
+    onClick: () => setVerFijos(v => !v),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: C.muted,
+      fontFamily: SANS,
+      fontSize: 12.5,
+      fontWeight: 600,
+      textDecoration: "underline",
+      cursor: "pointer",
+      padding: "2px 0 14px"
+    }
+  }, verFijos ? "← Volver a los del día a día" : "Es uno de los fijos del mes →"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: C.muted,
+      marginBottom: 7
+    }
+  }, "¿Cuándo?"), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      flexWrap: "wrap",
+      marginBottom: 14,
+      alignItems: "center"
+    }
+  }, [0, 1, 2].map(n => /*#__PURE__*/React.createElement(Chip, {
+    key: n,
+    active: f.fecha === diaAtras(n),
+    onClick: () => set("fecha", diaAtras(n)),
+    color: C.ink
+  }, fechaCorta(diaAtras(n)))), /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: f.fecha,
+    onChange: e => set("fecha", e.target.value),
+    style: {
+      ...inputStyle,
+      width: "auto",
+      flex: 1,
+      minWidth: 128,
+      fontSize: 13,
+      padding: "6px 10px"
+    }
+  })), esIngreso && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: C.muted,
+      marginBottom: 7
+    }
+  }, "¿De qué compañía?"), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      flexWrap: "wrap",
+      marginBottom: 14
+    }
+  }, Array.from(new Set([...(db.cias || []), ...CIAS_SUGERIDAS])).map(c => /*#__PURE__*/React.createElement(Chip, {
+    key: c,
+    active: f.cia === c,
+    onClick: () => set("cia", f.cia === c ? "" : c),
+    color: C.in
+  }, c)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: C.muted,
+      marginBottom: 7
+    }
+  }, esIngreso ? "¿Cómo entró?" : "¿Con qué pagaste?"), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      flexWrap: "wrap",
+      marginBottom: 14
+    }
+  }, MEDIOS.map(m => /*#__PURE__*/React.createElement(Chip, {
+    key: m.id,
+    active: f.medio === m.id,
+    onClick: () => set("medio", m.id),
+    color: m.id === "tarjeta" ? C.gold : C.ink
+  }, ICONO_MEDIO[m.id], " ", m.id === "tarjeta" ? "Crédito" : m.label))), esTarjeta && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: C.card,
+      border: `1px solid ${C.line}`,
+      borderRadius: 12,
+      padding: 12,
+      marginBottom: 14
+    }
+  }, db.tarjetas.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: C.out
+    }
+  }, "Primero cargá una tarjeta en la pestaña Tarjetas.") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      flexWrap: "wrap",
+      marginBottom: 10
+    }
+  }, db.tarjetas.map(t => /*#__PURE__*/React.createElement(Chip, {
+    key: t.id,
+    active: f.tarjetaId === t.id,
+    onClick: () => set("tarjetaId", t.id),
+    color: C.gold
+  }, t.nombre))), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      flexWrap: "wrap"
+    }
+  }, [1, 3, 6, 9, 12, 18].map(n => /*#__PURE__*/React.createElement(Chip, {
+    key: n,
+    active: Number(f.cuotas) === n,
+    onClick: () => set("cuotas", n),
+    color: C.gold
+  }, n === 1 ? "1 pago" : n + " cuotas"))), valorCuota > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: MONO,
+      fontSize: 12.5,
+      color: C.gold,
+      fontWeight: 600,
+      marginTop: 9
+    }
+  }, f.cuotas, " × ", fmt(valorCuota), " por mes"))), verDetalle ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12.5,
+      color: C.muted,
+      marginBottom: 7
+    }
+  }, "Una nota para acordarte (opcional)"), /*#__PURE__*/React.createElement("input", {
+    value: f.desc || "",
+    onChange: e => set("desc", e.target.value),
+    placeholder: esIngreso ? "Comisión póliza flota" : "Dónde fue",
+    style: inputStyle
+  }), sugeridas.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      flexWrap: "wrap",
+      marginTop: 8
+    }
+  }, sugeridas.map(s => /*#__PURE__*/React.createElement(Chip, {
+    key: s,
+    active: f.desc === s,
+    onClick: () => set("desc", f.desc === s ? "" : s),
+    color: acento
+  }, s)))) : /*#__PURE__*/React.createElement("button", {
+    onClick: () => setVerDetalle(true),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: C.muted,
+      fontFamily: SANS,
+      fontSize: 12.5,
+      fontWeight: 600,
+      textDecoration: "underline",
+      cursor: "pointer",
+      padding: "0 0 14px"
+    }
+  }, "+ Agregar una nota"))), paso === 2 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      paddingTop: 10,
+      borderTop: `1px solid ${C.line}`
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: C.muted,
+      marginBottom: 9,
+      lineHeight: 1.4
+    }
+  }, listo ? `${esIngreso ? "Entran" : "Salen"} ${fmt(monto)} en ${f.cat}, ${fechaCorta(f.fecha)}.` + (esFija(f.cat) && !esTarjeta ? " Se va a repetir todos los meses." : "") : monto <= 0 ? "Falta el monto." : !f.cat ? "Elegí en qué fue, así después sabés a dónde se te va la plata." : "Elegí con qué tarjeta."), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    onClick: () => onAvanzado(f),
+    style: {
+      flex: 1,
+      fontSize: 13
+    }
+  }, "Más opciones"), /*#__PURE__*/React.createElement(Boton, {
+    tone: "solid",
+    disabled: !listo,
+    onClick: guardar,
+    style: {
+      flex: 2,
+      padding: "15px 14px",
+      fontSize: 15.5
+    }
+  }, "Guardar")))));
+}
+
+/* ====================== Explicaciones en criollo ======================
+   Un botón chico al lado de cada número: si no sabés qué quiere decir, lo
+   tocás y te lo explica con palabras, no con fórmulas. */
+function Explica({
+  titulo,
+  children
+}) {
+  const [abierto, setAbierto] = useState(false);
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setAbierto(a => !a),
+    "aria-label": "Qué significa " + titulo,
+    style: {
+      border: `1px solid ${abierto ? C.ink : C.line}`,
+      background: abierto ? C.ink : "transparent",
+      color: abierto ? C.paper : C.muted,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      fontSize: 12,
+      fontWeight: 700,
+      fontFamily: SANS,
+      lineHeight: 1,
+      cursor: "pointer",
+      padding: 0,
+      flexShrink: 0
+    }
+  }, "?"), abierto && /*#__PURE__*/React.createElement("div", {
+    style: {
+      flexBasis: "100%",
+      background: C.soft,
+      border: `1px solid ${C.line}`,
+      borderRadius: 12,
+      padding: "11px 13px",
+      fontSize: 12.5,
+      color: C.ink,
+      lineHeight: 1.55,
+      marginTop: 9
+    }
+  }, children));
+}
+
+/* ====================== El recorrido de la primera vez ======================
+   Cinco pantallas cortas que cuentan para qué sirve cada cosa. Se ve una
+   sola vez y se puede volver a ver desde Ajustes. */
+const PASOS_GUIA = [{
+  icono: "👋",
+  titulo: "Esto es Plata",
+  texto: "Sirve para saber dos cosas: cuánto te falta cubrir este mes y a dónde se te está yendo. Nada más que eso."
+}, {
+  icono: "➕",
+  titulo: "Anotá apenas gastás",
+  texto: "Tocá el botón verde de abajo a la derecha. Tecleás el monto, tocás el dibujo de en qué fue y guardás. Tres toques y listo."
+}, {
+  icono: "🔁",
+  titulo: "Los fijos se cargan solos",
+  texto: "La luz, el celular, el crédito de la casa: los cargás una vez y vuelven todos los meses sin que hagas nada. Aparecen en «Gastos fijos del mes»."
+}, {
+  icono: "💳",
+  titulo: "La tarjeta va aparte",
+  texto: "Lo que pagás en cuotas no se mezcla con la plata de la cuenta. En «Tarjetas» ves cuánto vence cada resumen y qué te queda por pagar."
+}, {
+  icono: "📗",
+  titulo: "Todo va a tu planilla",
+  texto: "Lo que anotás acá viaja solo a tu Google Sheet, y lo que tocás en la planilla vuelve al celular. No tenés que copiar nada a mano."
+}];
+function Guia({
+  onClose
+}) {
+  const [i, setI] = useState(0);
+  const p = PASOS_GUIA[i];
+  const ultimo = i === PASOS_GUIA.length - 1;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(20,32,28,.6)",
+      zIndex: 70,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: C.card,
+      borderRadius: 20,
+      padding: "26px 22px 20px",
+      maxWidth: 340,
+      width: "100%",
+      border: `1px solid ${C.line}`
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 40,
+      marginBottom: 12,
+      textAlign: "center"
+    }
+  }, p.icono), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 19,
+      fontWeight: 700,
+      marginBottom: 8,
+      textAlign: "center"
+    }
+  }, p.titulo), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: C.muted,
+      lineHeight: 1.6,
+      textAlign: "center",
+      marginBottom: 20
+    }
+  }, p.texto), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 5,
+      justifyContent: "center",
+      marginBottom: 18
+    }
+  }, PASOS_GUIA.map((x, n) => /*#__PURE__*/React.createElement("div", {
+    key: n,
+    style: {
+      width: n === i ? 18 : 6,
+      height: 6,
+      borderRadius: 3,
+      background: n === i ? C.ink : C.line
+    }
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 8
+    }
+  }, i > 0 && /*#__PURE__*/React.createElement(Boton, {
+    onClick: () => setI(i - 1),
+    style: {
+      flex: 1
+    }
+  }, "Atrás"), /*#__PURE__*/React.createElement(Boton, {
+    tone: "solid",
+    onClick: () => ultimo ? onClose() : setI(i + 1),
+    style: {
+      flex: 2,
+      padding: "13px 14px"
+    }
+  }, ultimo ? "Arrancar" : "Seguir")), !ultimo && /*#__PURE__*/React.createElement("button", {
+    onClick: onClose,
+    style: {
+      border: "none",
+      background: "transparent",
+      color: C.muted,
+      fontFamily: SANS,
+      fontSize: 12.5,
+      cursor: "pointer",
+      width: "100%",
+      padding: "12px 0 0"
+    }
+  }, "Saltear")));
+}
+
 function FormMov({
   mov,
   db,
