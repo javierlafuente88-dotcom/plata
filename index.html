@@ -2438,7 +2438,11 @@ function Fila({
   const esIng = it.tipo === "ingreso";
   const esAho = it.tipo === "ahorro";
   const tono = esIng ? C.in : esAho ? C.inv : it._rec ? C.apagado : C.out;
-  const icono = esAho ? "🏦" : iconoDe(it.cat);
+  /* Si la categoría no dice nada (vacía o "Otros", como todo lo cargado antes
+     de que existieran las categorías del día a día), el dibujo pasa a ser el
+     del medio de pago: un resumen de tarjeta se reconoce igual. */
+  const catUtil = it.cat && it.cat !== "Otros" && it.cat !== "Otros ingresos" && ICONO[it.cat];
+  const icono = esAho ? "🏦" : catUtil ? ICONO[it.cat] : esIng ? "💰" : ICONO_MEDIO[it.medio] || "✳️";
 
   /* El titulo es lo que escribiste; si no escribiste nada, la categoría.
      Y entonces no la repito abajo. */
