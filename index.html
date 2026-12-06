@@ -1548,6 +1548,9 @@ function RepartoDelMes({
   }
   const base = Math.max(ing, movido, 1);
   const libre = Math.max(0, ing - movido);
+  /* En el cuadro de abajo van dos numeros y nada mas: lo que entro y lo que
+     se fue. El reparto entre fijos y dia a dia se ve en su propio panel, y
+     tener los dos juntos obligaba a sumar de cabeza para saber el total. */
   const tramos = [{
     l: "Fijos",
     v: fijo,
@@ -1595,14 +1598,9 @@ function RepartoDelMes({
     etiqueta: "Entró",
     valor: ing,
     color: C.in
-  }), fijo > 0 && /*#__PURE__*/React.createElement(DatoChico, {
-    etiqueta: "Fijos",
-    valor: fijo,
-    color: C.apagado,
-    punto: true
-  }), gas > 0 && /*#__PURE__*/React.createElement(DatoChico, {
-    etiqueta: "Día a día",
-    valor: gas,
+  }), /*#__PURE__*/React.createElement(DatoChico, {
+    etiqueta: "Gastos",
+    valor: fijo + gas,
     color: C.out,
     punto: true
   }), aho > 0 && /*#__PURE__*/React.createElement(DatoChico, {
