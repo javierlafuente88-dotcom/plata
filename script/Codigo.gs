@@ -489,6 +489,11 @@ function normalizarMedio_(s) {
 var MESES_GS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
                 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
+/* En los bloques de detalle los doce meses entran en una fila: con el nombre
+   entero hay que arrastrar la barra para llegar a diciembre. */
+var MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+                    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
 /* Las mismas categorías que usa la app: lo que vuelve todos los meses
    va por un lado y el día a día por otro. */
 var CAT_FIJOS_GS = ['Celular', 'Internet', 'Empleada', 'Almacén', 'Luz', 'Gas',
@@ -536,6 +541,9 @@ function esFijaGS_(cat) {
 }
 
 var VERDE = '#1F3A2E', ARENA = '#F4F1EA', LINEA = '#D8D4C8', GRIS = '#9AA69F';
+/* BANDA: una fila sí y otra no, para no perder el renglón con doce columnas.
+   FOCO: la columna del mes en curso. TENUE: los ceros, que están pero no gritan. */
+var BANDA = '#FBFAF6', FOCO = '#FCF3DC', TENUE = '#C9C6BC', ROJO = '#A03232';
 
 /* Además de la planilla de datos, el cuadro se copia a la planilla de siempre,
    la que mirás todos los días. Siempre en una hoja nueva: no toca las tuyas.
@@ -745,7 +753,8 @@ function resumenEnLibro_(libro, movs, tarjetas, anio) {
 
   /* --- Encabezado --- */
   filas.push(['Plata · ' + anio, '', '', '', '', '', '', '', '', '', '', '', '', '']);
-  filas.push(['Se llena solo con lo que cargás en la app o en la hoja "Plata · Cargar".',
+  filas.push(['Se llena solo con lo que cargás en la app o en la hoja "Plata · Cargar". '
+              + 'Actualizado el ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd/MM/yyyy') + '.',
               '', '', '', '', '', '', '', '', '', '', '', '', '']);
   filas.push(new Array(14).join(',').split(','));
 
@@ -776,7 +785,9 @@ function resumenEnLibro_(libro, movs, tarjetas, anio) {
   filas.push(filaTot);
 
   /* --- Los bloques de detalle --- */
-  var marcas = { anioDesde: 5, anioHasta: 16, total: 17 };
+  /* El mes en curso se pinta aparte: es el que se mira. */
+  var marcas = { anioDesde: 5, anioHasta: 16, total: 17,
+                 mesActual: anio === new Date().getFullYear() ? new Date().getMonth() : -1 };
   var cursor = filas.length + 1;   // 1 fila en blanco entre bloques
 
   cursor = agregarBloque_(filas, 'Gastos fijos', filasEnOrden_(r.porFijo, CAT_FIJOS_GS), marcas, 'fijos');
@@ -830,7 +841,7 @@ function filasDeTarjetas_(r) {
 function agregarBloque_(filas, titulo, items, marcas, clave) {
   filas.push(new Array(14).join(',').split(','));
 
-  var cab = [titulo].concat(MESES_GS).concat(['Total']);
+  var cab = [titulo].concat(MESES_CORTOS).concat(['Total']);
   filas.push(cab);
   marcas[clave + 'Cab'] = filas.length;
 
@@ -844,6 +855,8 @@ function agregarBloque_(filas, titulo, items, marcas, clave) {
   }
 
   marcas[clave + 'Desde'] = filas.length + 1;
+  marcas[clave + 'Vacias'] = [];     // conceptos que este año dieron cero
+  marcas[clave + 'Detalle'] = [];    // las cuotas, que van indentadas
   var sub = [];
   for (var i = 0; i < 12; i++) sub.push(0);
 
@@ -857,6 +870,8 @@ function agregarBloque_(filas, titulo, items, marcas, clave) {
     }
     fila.push(it.total);
     filas.push(fila);
+    if (it.detalle) marcas[clave + 'Detalle'].push(filas.length);
+    else if (!it.total) marcas[clave + 'Vacias'].push(filas.length);
   }
   marcas[clave + 'Hasta'] = filas.length;
 
@@ -870,40 +885,110 @@ function agregarBloque_(filas, titulo, items, marcas, clave) {
   return filas.length;
 }
 
+/* Una matriz de colores para pintar un bloque de una sola vez: fila sí, fila
+   no. Doce columnas de números sin bandas se leen cruzado. */
+function bandas_(filas, cols, desdePar) {
+  var m = [];
+  for (var f = 0; f < filas; f++) {
+    var color = (f % 2 === (desdePar ? 0 : 1)) ? BANDA : '#FFFFFF';
+    var fila = [];
+    for (var c = 0; c < cols; c++) fila.push(color);
+    m.push(fila);
+  }
+  return m;
+}
+
+function reglaCero_(rangos) {
+  return SpreadsheetApp.newConditionalFormatRule()
+    .whenNumberEqualTo(0).setFontColor(TENUE).setRanges(rangos).build();
+}
+
 function pintarResumen_(h, largo, marcas) {
+  /* Los ceros se muestran como una rayita: con doce meses por fila, una
+     pantalla llena de "$0" tapa los tres números que importan. */
+  var PLATA = '$#,##0;[Red]-$#,##0;"–"';
+  var colMes = marcas.mesActual >= 0 ? marcas.mesActual + 2 : 0;
+  var ceros = [];
+
   h.setFrozenColumns(1);
-  h.setColumnWidth(1, 270);   // entra el detalle de cada cuota sin cortarse
-  for (var c = 2; c <= 14; c++) h.setColumnWidth(c, 112);
+  h.setColumnWidth(1, 250);
+  for (var c = 2; c <= 14; c++) h.setColumnWidth(c, 96);
+  h.getRange(1, 1, largo, 14).setFontFamily('Roboto').setFontSize(10)
+    .setVerticalAlignment('middle');
 
-  h.getRange(1, 1).setFontSize(15).setFontWeight('bold').setFontColor(VERDE);
-  h.getRange(2, 1, 1, 6).setFontSize(10).setFontColor(GRIS);
+  /* --- el título --- */
+  h.setRowHeight(1, 38);
+  h.getRange(1, 1).setFontSize(17).setFontWeight('bold').setFontColor(VERDE);
+  h.getRange(2, 1, 1, 8).setFontSize(9).setFontColor(GRIS);
 
-  /* La tabla del año */
-  h.getRange(4, 1, 1, 8).setFontWeight('bold').setBackground(VERDE).setFontColor('#FFFFFF');
-  h.getRange(5, 2, 13, 7).setNumberFormat('$#,##0');
+  /* --- el año mes por mes --- */
+  h.setRowHeight(4, 28);
+  h.getRange(4, 1, 1, 8).setFontWeight('bold').setBackground(VERDE)
+    .setFontColor('#FFFFFF').setHorizontalAlignment('right');
+  h.getRange(4, 1).setHorizontalAlignment('left');
+  h.getRange(5, 1, 12, 8).setBackgrounds(bandas_(12, 8));
+  h.getRange(5, 2, 13, 7).setNumberFormat(PLATA);
+  ceros.push(h.getRange(5, 2, 12, 7));
+
+  /* El mes en curso, resaltado: es el renglón que se busca al abrir. */
+  if (marcas.mesActual >= 0) {
+    h.getRange(5 + marcas.mesActual, 1, 1, 8).setBackground(FOCO).setFontWeight('bold');
+  }
   h.getRange(17, 1, 1, 8).setFontWeight('bold').setBackground(ARENA)
-    .setBorder(true, null, null, null, null, null, LINEA, SpreadsheetApp.BorderStyle.SOLID);
+    .setBorder(true, null, true, null, null, null, VERDE, SpreadsheetApp.BorderStyle.SOLID);
+  h.getRange(5, 6, 13, 1)
+    .setBorder(null, true, null, null, null, null, LINEA, SpreadsheetApp.BorderStyle.SOLID);
 
-  /* Resultado en rojo cuando da negativo */
-  var rojo = SpreadsheetApp.newConditionalFormatRule()
-    .whenNumberLessThan(0).setFontColor('#A03232')
-    .setRanges([h.getRange(5, 7, 13, 2)]).build();
-  h.setConditionalFormatRules([rojo]);
-
-  /* Los bloques de detalle */
+  /* --- los bloques de detalle --- */
   var bloques = ['fijos', 'varios', 'tarjetas', 'cias'];
   for (var i = 0; i < bloques.length; i++) {
     var b = bloques[i];
     var cab = marcas[b + 'Cab'], desde = marcas[b + 'Desde'], sub = marcas[b + 'Sub'];
     if (!cab) continue;
-    h.getRange(cab, 1, 1, 14).setFontWeight('bold').setBackground(VERDE).setFontColor('#FFFFFF');
+
+    h.setRowHeight(cab, 26);
+    h.getRange(cab, 1, 1, 14).setFontWeight('bold').setBackground(VERDE)
+      .setFontColor('#FFFFFF').setHorizontalAlignment('right');
+    h.getRange(cab, 1).setHorizontalAlignment('left');
+
     if (desde) {
       var alto = (marcas[b + 'Hasta'] || desde) - desde + 1;
-      h.getRange(desde, 2, alto, 13).setNumberFormat('$#,##0');
+      h.getRange(desde, 1, alto, 14).setBackgrounds(bandas_(alto, 14));
+      h.getRange(desde, 2, alto, 13).setNumberFormat(PLATA);
+      ceros.push(h.getRange(desde, 2, alto, 13));
+
+      /* La columna del mes en curso, de punta a punta del bloque. */
+      if (colMes) h.getRange(desde, colMes, alto, 1).setBackground(FOCO);
+
+      /* El total del año, separado de los meses. */
+      h.getRange(desde, 14, alto, 1).setFontWeight('bold')
+        .setBorder(null, true, null, null, null, null, LINEA, SpreadsheetApp.BorderStyle.SOLID);
+
+      /* Lo que este año dio cero queda escrito pero en gris: la lista completa
+         se sigue leyendo de un vistazo y no compite con lo que sí pasó. */
+      var vacias = marcas[b + 'Vacias'] || [];
+      for (var v = 0; v < vacias.length; v++) {
+        h.getRange(vacias[v], 1, 1, 14).setFontColor(TENUE);
+      }
+      /* Las cuotas van en bastardilla, para distinguirlas de la tarjeta. */
+      var det = marcas[b + 'Detalle'] || [];
+      for (var d = 0; d < det.length; d++) {
+        h.getRange(det[d], 1, 1, 14).setFontStyle('italic').setFontColor(GRIS);
+      }
     }
     if (sub) {
-      h.getRange(sub, 1, 1, 14).setFontWeight('bold').setBackground(ARENA).setNumberFormat('$#,##0');
+      h.getRange(sub, 1, 1, 14).setFontWeight('bold').setBackground(ARENA)
+        .setNumberFormat(PLATA)
+        .setBorder(true, null, null, null, null, null, VERDE, SpreadsheetApp.BorderStyle.SOLID);
       h.getRange(sub, 1).setNumberFormat('@');
     }
   }
+
+  /* Primero los ceros apagados y después el rojo: en Sheets manda la primera
+     regla que da, y un cero no es un número en rojo. */
+  var reglas = [reglaCero_(ceros)];
+  reglas.push(SpreadsheetApp.newConditionalFormatRule()
+    .whenNumberLessThan(0).setFontColor(ROJO)
+    .setRanges([h.getRange(5, 7, 13, 2)]).build());
+  h.setConditionalFormatRules(reglas);
 }
