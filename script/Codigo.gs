@@ -297,8 +297,11 @@ function doPost(e) {
     /* Y reescribo el cuadro del año para poder mirarlo de un vistazo. */
     try {
       var anio = new Date().getFullYear();
+      /* El año en curso y el que viene: las cuotas de diciembre caen
+         en el año siguiente y conviene verlas antes de que llegue. */
       escribirResumen_(resultado.movs, resultado.tarjetas, anio);
-      resultado.resumen = anio;
+      escribirResumen_(resultado.movs, resultado.tarjetas, anio + 1);
+      resultado.resumen = anio + ' y ' + (anio + 1);
     } catch (errResumen) {
       resultado.avisoResumen = String(errResumen);   // el resumen no puede romper la sincronización
     }
@@ -332,12 +335,16 @@ function prepararPlanilla() {
   SpreadsheetApp.getActiveSpreadsheet().toast('Hojas listas.', 'Plata', 5);
 }
 
-/* Para rehacer el cuadro a mano, sin esperar a que sincronice el celular. */
+/* Para rehacer los cuadros a mano, sin esperar a que sincronice el celular.
+   Hace el año en curso y el que viene. */
 function rehacerResumen() {
+  var movs = leerHoja_('movs'), tarjetas = leerHoja_('tarjetas');
   var anio = new Date().getFullYear();
-  var h = escribirResumen_(leerHoja_('movs'), leerHoja_('tarjetas'), anio);
+  var h = escribirResumen_(movs, tarjetas, anio);
+  escribirResumen_(movs, tarjetas, anio + 1);
   SpreadsheetApp.getActiveSpreadsheet().setActiveSheet(h);
-  SpreadsheetApp.getActiveSpreadsheet().toast('Cuadro de ' + anio + ' actualizado.', 'Plata', 5);
+  SpreadsheetApp.getActiveSpreadsheet()
+    .toast('Cuadros de ' + anio + ' y ' + (anio + 1) + ' actualizados.', 'Plata', 5);
 }
 /* ============================================================
    Plata · Cargar — para anotar desde la compu

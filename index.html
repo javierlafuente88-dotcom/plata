@@ -975,6 +975,10 @@ function App() {
     msg: ""
   }); // quieto | yendo | ok | error
   const autoHecho = useRef(false);
+  /* Lo que guardo tiene que llegar solo a la planilla: si espero a que
+     abra la app de nuevo, el gasto queda en el celular y no lo veo. */
+  const dbVivo = useRef(null);
+  const relojPush = useRef(null);
   const listo = useRef(false);
   const logrosPrev = useRef([]);
   /* Cuando los datos llegan de la planilla, los logros aparecen todos juntos
@@ -989,6 +993,7 @@ function App() {
   useEffect(() => {
     if (db && listo.current) {
       guardar(db);
+      dbVivo.current = db;
       const ahora = LOGROS.filter(l => l.test(db));
       const nuevo = ahora.find(l => !logrosPrev.current.includes(l.id));
       if (nuevo && !sinFestejo.current) setFestejo(nuevo);
@@ -1036,6 +1041,30 @@ function App() {
         msg: e.message
       });
     });
+  };
+  /* Despues de cargar o borrar algo, lo manda a la planilla sin que haya que
+     apretar nada. Espera un ratito para no mandar tres veces seguidas. */
+  const empujarPronto = () => {
+    if (relojPush.current) clearTimeout(relojPush.current);
+    relojPush.current = setTimeout(() => {
+      const d = dbVivo.current;
+      if (!d || !(d.sync && d.sync.url && d.sync.auto !== false)) return;
+      setSync({
+        estado: "yendo",
+        msg: ""
+      });
+      sincronizar(d).then(nuevo => {
+        sinFestejo.current = true;
+        setDb(nuevo);
+        setSync({
+          estado: "ok",
+          msg: "Guardado también en la planilla."
+        });
+      }).catch(e => setSync({
+        estado: "error",
+        msg: e.message
+      }));
+    }, 1500);
   };
   const keyActual = mIdx(hoy.getFullYear(), hoy.getMonth());
   const keyCur = mIdx(cur.y, cur.m);
@@ -1129,6 +1158,7 @@ function App() {
     });
     setForm(null);
     setDetalle(null);
+    empujarPronto();
   };
   const borrarMov = id => {
     setDb(d => anotarBorrado({
@@ -1136,6 +1166,7 @@ function App() {
       movs: d.movs.filter(m => m.id !== id)
     }, id, "movs"));
     setDetalle(null);
+    empujarPronto();
   };
   const guardarTarjeta = tj0 => {
     const tj = sellar(tj0);
