@@ -760,7 +760,7 @@ function resumenEnLibro_(libro, movs, tarjetas, anio) {
 
   /* --- El año mes por mes --- */
   var cab = ['Mes', 'Ingresos', 'Gastos fijos', 'Gastos varios', 'Tarjetas',
-             'Total gastos', 'Resultado', 'Quedó acumulado'];
+             'Total gastos', 'Resultado', 'Acumulado'];
   while (cab.length < 14) cab.push('');
   filas.push(cab);
 
