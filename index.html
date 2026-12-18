@@ -51,7 +51,7 @@
 <script>
 /* Actualizador: al abrir, compara con la versión publicada y se refresca solo. */
 (function () {
-  var VERSION = "9e6275f096";
+  var VERSION = "8914080369";
   window.__PLATA_VERSION__ = VERSION;
   var base = location.pathname;
   try {
@@ -2289,7 +2289,10 @@ function Inicio({
   }, "Entró ", fmt(totales.ing), " de ", fmt(aCubrir), " que tenés que cubrir este mes."), /*#__PURE__*/React.createElement(RepartoDelMes, {
     totales: totales,
     sinBarra: true
-  }))), fijosDelMes.length > 0 && /*#__PURE__*/React.createElement(Panel, {
+  }))), /*#__PURE__*/React.createElement(NotasArriba, {
+    db: db,
+    irA: irA
+  }), fijosDelMes.length > 0 && /*#__PURE__*/React.createElement(Panel, {
     style: {
       marginTop: 12
     }
@@ -4834,11 +4837,11 @@ const TIPOS_ENTRE = [{
   label: "Otro"
 }];
 const VISTAS_MAS = [{
-  id: "gimnasio",
-  label: "Gimnasio"
-}, {
   id: "notas",
   label: "Notas"
+}, {
+  id: "gimnasio",
+  label: "Gimnasio"
 }];
 
 /* "18 de diciembre", y Hoy / Ayer cuando corresponde. Mismo criterio que usa
@@ -4859,7 +4862,7 @@ function Mas({
   setDb,
   salto
 }) {
-  const [vista, setVista] = useState("gimnasio");
+  const [vista, setVista] = useState("notas");
   useEffect(() => {
     if (salto && salto.v) setVista(salto.v);
   }, [salto]);
@@ -5436,6 +5439,111 @@ function FormNota({
   }, "Borrar")));
 }
 
+/* ============================ Notas en Inicio ============================ */
+/* Van arriba, apenas debajo del mes, porque es lo que querés ver al abrir.
+   Muestra las últimas tres con la fijada adelante; el resto está en Más. */
+
+function NotasArriba({
+  db,
+  irA
+}) {
+  const todas = db.notas || [];
+  const lista = useMemo(() => [...todas].sort((a, b) => a.fijada === b.fijada ? (b.mod || 0) - (a.mod || 0) : a.fijada ? -1 : 1).slice(0, 3), [todas]);
+  const partes = n => {
+    const lineas = (n.texto || "").trim().split("\n");
+    const propio = (n.titulo || "").trim();
+    return {
+      titulo: propio || lineas[0].slice(0, 60) || "Sin título",
+      /* Si el título salió de la primera línea, no la repito abajo. */
+      cuerpo: (propio ? lineas : lineas.slice(1)).join(" ").trim().replace(/\s+/g, " ")
+    };
+  };
+  return /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      marginTop: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline justify-between",
+    style: {
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700
+    }
+  }, "Notas"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => irA("mas", "notas"),
+    style: {
+      border: "none",
+      background: "transparent",
+      color: C.inv,
+      fontSize: 12.5,
+      fontWeight: 600,
+      cursor: "pointer",
+      padding: 0,
+      flexShrink: 0
+    }
+  }, todas.length > 3 ? `Ver las ${todas.length}` : todas.length ? "Ver todas" : "Escribir una")), lista.length === 0 ? /*#__PURE__*/React.createElement(Nota, {
+    style: {
+      marginTop: 6,
+      marginBottom: 0
+    }
+  }, "Para lo que no querés que se te escape: un dato de un cliente, una idea, un número.") : lista.map(n => {
+    const {
+      titulo,
+      cuerpo
+    } = partes(n);
+    return /*#__PURE__*/React.createElement("div", {
+      key: n.id,
+      onClick: () => irA("mas", "notas"),
+      onKeyDown: e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          irA("mas", "notas");
+        }
+      },
+      role: "button",
+      tabIndex: 0,
+      "aria-label": titulo,
+      style: {
+        padding: "10px 0",
+        borderTop: `1px solid ${C.line}`,
+        cursor: "pointer"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "flex items-baseline justify-between",
+      style: {
+        gap: 10
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 13.5,
+        fontWeight: 600,
+        minWidth: 0,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, n.fijada ? "📌 " : "", titulo), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: C.muted,
+        flexShrink: 0
+      }
+    }, fechaLarga(n.fecha))), cuerpo && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12.5,
+        color: C.muted,
+        marginTop: 2,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, cuerpo));
+  }));
+}
+
 /* ============================ Atajos ============================ */
 /* Lo que vive en otras pantallas, resumido en una fila cada uno. No repite la
    pantalla entera: muestra el dato por el que la abrirías y te deja parado
@@ -5547,16 +5655,6 @@ function Atajos({
       ultimo: lista[0] || null
     };
   }, [db.entrenamientos]);
-  const nota = useMemo(() => {
-    const todas = db.notas || [];
-    if (!todas.length) return null;
-    const fijada = todas.find(n => n.fijada);
-    return {
-      cuantas: todas.length,
-      cual: fijada || [...todas].sort((a, b) => (b.mod || 0) - (a.mod || 0))[0]
-    };
-  }, [db.notas]);
-  const tituloDe = n => (n.titulo || "").trim() || (n.texto || "").trim().split("\n")[0].slice(0, 60) || "Sin título";
   return /*#__PURE__*/React.createElement(Panel, {
     style: {
       marginTop: 12
@@ -5574,12 +5672,6 @@ function Atajos({
     valor: gym.semana > 0 ? `${gym.semana} esta semana` : null,
     color: C.in,
     onClick: () => irA("mas", "gimnasio")
-  }), /*#__PURE__*/React.createElement(FilaAtajo, {
-    titulo: "Notas",
-    detalle: nota ? (nota.cual.fijada ? "📌 " : "") + tituloDe(nota.cual) : "Para lo que no querés que se te escape.",
-    valor: nota ? `${nota.cuantas}` : null,
-    color: C.gold,
-    onClick: () => irA("mas", "notas")
   }));
 }
 
