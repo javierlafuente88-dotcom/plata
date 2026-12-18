@@ -51,7 +51,7 @@
 <script>
 /* Actualizador: al abrir, compara con la versión publicada y se refresca solo. */
 (function () {
-  var VERSION = "11f57a57a2";
+  var VERSION = "b94ac34a82";
   window.__PLATA_VERSION__ = VERSION;
   var base = location.pathname;
   try {
@@ -700,6 +700,8 @@ const VACIO = {
   movs: [],
   inversiones: [],
   objetivos: [],
+  entrenamientos: [],
+  notas: [],
   tema: "claro",
   cias: [],
   juego: {
@@ -911,18 +913,23 @@ function Campo({
     }
   }, hint));
 }
-const inputStyle = {
-  width: "100%",
-  boxSizing: "border-box",
-  fontFamily: SANS,
-  fontSize: 16,
-  padding: "11px 12px",
-  borderRadius: 10,
-  border: `1px solid ${C.line}`,
-  background: C.card,
-  color: C.ink,
-  outline: "none"
-};
+/* Se arma cada vez que se dibuja, no una sola vez al cargar: si fuera un
+   objeto fijo se quedaría con los colores del tema que estaba puesto al
+   abrir la app, y al cambiar a oscuro los campos seguirían blancos. */
+function campoEstilo() {
+  return {
+    width: "100%",
+    boxSizing: "border-box",
+    fontFamily: SANS,
+    fontSize: 16,
+    padding: "11px 12px",
+    borderRadius: 10,
+    border: `1px solid ${C.line}`,
+    background: C.card,
+    color: C.ink,
+    outline: "none"
+  };
+}
 function Cinta({
   total,
   pagadas,
@@ -1306,7 +1313,14 @@ function App() {
   }, {
     id: "finanzas",
     label: "Finanzas"
+  }, {
+    id: "mas",
+    label: "Más"
   }];
+
+  /* Las pantallas que se miran por mes. Las otras no llevan el navegador de
+     arriba ni el botón de cargar plata. */
+  const esDePlata = tab !== "mas";
   return /*#__PURE__*/React.createElement("div", {
     style: {
       background: C.paper,
@@ -1333,7 +1347,7 @@ function App() {
     style: {
       gap: 8
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, esDePlata ? /*#__PURE__*/React.createElement("div", {
     className: "flex items-center",
     style: {
       flex: 1,
@@ -1405,7 +1419,14 @@ function App() {
       lineHeight: 1,
       padding: 0
     }
-  }, "›")), /*#__PURE__*/React.createElement("button", {
+  }, "›")) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      fontSize: 17,
+      fontWeight: 700,
+      paddingLeft: 2
+    }
+  }, "Más"), /*#__PURE__*/React.createElement("button", {
     onClick: () => setAjustes(true),
     "aria-label": "Ajustes",
     style: {
@@ -1457,7 +1478,10 @@ function App() {
     onGuardarMeta: guardarMeta,
     onBorrarMeta: borrarMeta,
     onImportar: importarMovs
-  })), /*#__PURE__*/React.createElement("button", {
+  }), tab === "mas" && /*#__PURE__*/React.createElement(Mas, {
+    db: db,
+    setDb: setDb
+  })), esDePlata && /*#__PURE__*/React.createElement("button", {
     onClick: () => setRapido({
       id: uid(),
       tipo: "gasto",
@@ -1532,10 +1556,10 @@ function App() {
       padding: "11px 0 9px",
       cursor: "pointer",
       fontFamily: SANS,
-      fontSize: 11.5,
+      fontSize: 11,
       fontWeight: 600,
       color: tab === t.id ? C.navOn : C.navOff,
-      letterSpacing: "0.01em"
+      letterSpacing: 0
     }
   }, t.label, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -3283,7 +3307,7 @@ function FormInversion({
     value: f.nombre,
     onChange: e => set("nombre", e.target.value),
     placeholder: "Plazo fijo Galicia 30 días",
-    style: inputStyle
+    style: campoEstilo()
   })), /*#__PURE__*/React.createElement(Campo, {
     label: "Tipo"
   }, /*#__PURE__*/React.createElement("div", {
@@ -3304,7 +3328,7 @@ function FormInversion({
     value: f.donde,
     onChange: e => set("donde", e.target.value),
     placeholder: "Banco Galicia",
-    style: inputStyle
+    style: campoEstilo()
   })), /*#__PURE__*/React.createElement(Campo, {
     label: "Cuánto pusiste"
   }, /*#__PURE__*/React.createElement("div", {
@@ -3439,7 +3463,7 @@ function FormInversion({
     type: "date",
     value: f.fecha,
     onChange: e => set("fecha", e.target.value),
-    style: inputStyle
+    style: campoEstilo()
   }))), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
@@ -3450,14 +3474,14 @@ function FormInversion({
     type: "date",
     value: f.vence,
     onChange: e => set("vence", e.target.value),
-    style: inputStyle
+    style: campoEstilo()
   })))), /*#__PURE__*/React.createElement(Campo, {
     label: "Notas"
   }, /*#__PURE__*/React.createElement("input", {
     value: f.notas,
     onChange: e => set("notas", e.target.value),
     placeholder: "renovable, retiro parcial, lo que quieras",
-    style: inputStyle
+    style: campoEstilo()
   })), /*#__PURE__*/React.createElement("div", {
     className: "flex",
     style: {
@@ -3735,7 +3759,7 @@ function FormMeta({
     value: f.nombre,
     onChange: e => set("nombre", e.target.value),
     placeholder: "Colchón de emergencia",
-    style: inputStyle,
+    style: campoEstilo(),
     autoFocus: true
   })), /*#__PURE__*/React.createElement(Campo, {
     label: "Cuánto querés juntar"
@@ -3777,7 +3801,7 @@ function FormMeta({
     type: "date",
     value: f.fecha,
     onChange: e => set("fecha", e.target.value),
-    style: inputStyle
+    style: campoEstilo()
   })), /*#__PURE__*/React.createElement("div", {
     className: "flex",
     style: {
@@ -3931,7 +3955,7 @@ function Movimientos({
     onChange: e => setQ(e.target.value),
     placeholder: "Buscar por detalle, compañía o categoría",
     style: {
-      ...inputStyle,
+      ...campoEstilo(),
       marginBottom: 10
     }
   }), /*#__PURE__*/React.createElement("div", {
@@ -4138,6 +4162,8 @@ function Ajustes({
         movs: db.movs,
         inversiones: db.inversiones,
         objetivos: db.objetivos,
+        entrenamientos: db.entrenamientos || [],
+        notas: db.notas || [],
         cias: db.cias,
         juego: db.juego,
         borrados: db.borrados || []
@@ -4177,6 +4203,8 @@ function Ajustes({
             movs: d.movs,
             inversiones: Array.isArray(d.inversiones) ? d.inversiones : [],
             objetivos: Array.isArray(d.objetivos) ? d.objetivos : [],
+            entrenamientos: Array.isArray(d.entrenamientos) ? d.entrenamientos : [],
+            notas: Array.isArray(d.notas) ? d.notas : [],
             cias: Array.isArray(d.cias) ? d.cias : [],
             juego: d.juego || {
               dias: 0,
@@ -4202,6 +4230,9 @@ function Ajustes({
         ...VACIO,
         ...c,
         sync: d.sync,
+        /* El tema es de este teléfono, no del respaldo: si lo pisara, al
+           restaurar una copia vieja se te daría vuelta la pantalla. */
+        tema: d.tema,
         borrados: d.borrados || []
       }));
       setAviso("Listo, quedaron cargados los datos de la copia.");
@@ -4218,6 +4249,8 @@ function Ajustes({
       movs: unir(d.movs, c.movs),
       inversiones: unir(d.inversiones, c.inversiones),
       objetivos: unir(d.objetivos, c.objetivos),
+      entrenamientos: unir(d.entrenamientos || [], c.entrenamientos || []),
+      notas: unir(d.notas || [], c.notas || []),
       cias: Array.from(new Set([...(d.cias || []), ...c.cias])),
       juego: {
         ...d.juego,
@@ -4415,7 +4448,7 @@ function Ajustes({
     onChange: e => setUrlEdit(e.target.value),
     placeholder: "https://script.google.com/macros/s/...",
     style: {
-      ...inputStyle,
+      ...campoEstilo(),
       fontSize: 13,
       marginBottom: 10
     }
@@ -4674,6 +4707,626 @@ function Finanzas({
     onGuardar: onGuardarMeta,
     onBorrar: onBorrarMeta
   }));
+}
+
+/* ============================ Más ============================ */
+/* Las dos secciones que no son plata viven acá adentro: el mes de arriba no
+   aplica (un entrenamiento o una nota son de un día, no de un mes) y la barra
+   de abajo no da para seis botones. */
+
+const TIPOS_ENTRE = [{
+  id: "gimnasio",
+  label: "Gimnasio"
+}, {
+  id: "correr",
+  label: "Correr"
+}, {
+  id: "bici",
+  label: "Bici"
+}, {
+  id: "futbol",
+  label: "Fútbol"
+}, {
+  id: "otro",
+  label: "Otro"
+}];
+const VISTAS_MAS = [{
+  id: "gimnasio",
+  label: "Gimnasio"
+}, {
+  id: "notas",
+  label: "Notas"
+}];
+
+/* "18 de diciembre", y Hoy / Ayer cuando corresponde. Mismo criterio que usa
+   la lista de movimientos, para que las fechas se lean igual en toda la app. */
+function fechaLarga(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  const hoy = hoyStr();
+  if (iso === hoy) return "Hoy";
+  const a = new Date();
+  a.setDate(a.getDate() - 1);
+  const ayer = `${a.getFullYear()}-${String(a.getMonth() + 1).padStart(2, "0")}-${String(a.getDate()).padStart(2, "0")}`;
+  if (iso === ayer) return "Ayer";
+  return `${d} de ${MESES[m - 1]}`;
+}
+function Mas({
+  db,
+  setDb
+}) {
+  const [vista, setVista] = useState("gimnasio");
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      overflowX: "auto",
+      paddingBottom: 14,
+      marginBottom: 2
+    }
+  }, VISTAS_MAS.map(v => /*#__PURE__*/React.createElement(Chip, {
+    key: v.id,
+    active: vista === v.id,
+    onClick: () => setVista(v.id),
+    color: C.inv
+  }, v.label))), vista === "gimnasio" && /*#__PURE__*/React.createElement(Gimnasio, {
+    db: db,
+    setDb: setDb
+  }), vista === "notas" && /*#__PURE__*/React.createElement(Notas, {
+    db: db,
+    setDb: setDb
+  }));
+}
+
+/* ============================ Gimnasio ============================ */
+
+function Gimnasio({
+  db,
+  setDb
+}) {
+  const [edit, setEdit] = useState(null);
+  const lista = useMemo(() => [...(db.entrenamientos || [])].sort((a, b) => a.fecha < b.fecha ? 1 : -1), [db.entrenamientos]);
+
+  /* Los últimos siete días, que es lo que mirás para saber si venís flojo. */
+  const semana = useMemo(() => {
+    const corte = new Date();
+    corte.setDate(corte.getDate() - 6);
+    const desde = `${corte.getFullYear()}-${String(corte.getMonth() + 1).padStart(2, "0")}-${String(corte.getDate()).padStart(2, "0")}`;
+    const en = lista.filter(e => e.fecha >= desde);
+    return {
+      cuantos: en.length,
+      minutos: en.reduce((a, e) => a + (Number(e.minutos) || 0), 0)
+    };
+  }, [lista]);
+  const nuevo = () => ({
+    id: uid(),
+    fecha: hoyStr(),
+    tipo: "gimnasio",
+    minutos: "",
+    nota: "",
+    ejercicios: []
+  });
+  const guardar = e => setDb(d => ({
+    ...d,
+    entrenamientos: (d.entrenamientos || []).some(x => x.id === e.id) ? (d.entrenamientos || []).map(x => x.id === e.id ? {
+      ...e,
+      mod: Date.now()
+    } : x) : [...(d.entrenamientos || []), {
+      ...e,
+      mod: Date.now()
+    }]
+  }));
+  const borrar = id => setDb(d => ({
+    ...d,
+    entrenamientos: (d.entrenamientos || []).filter(x => x.id !== id)
+  }));
+  const horas = min => min >= 60 ? `${Math.floor(min / 60)}h ${min % 60 ? min % 60 + "m" : ""}`.trim() : `${min}m`;
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline justify-between"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700
+    }
+  }, "Últimos 7 días"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: MONO,
+      fontSize: 15,
+      fontWeight: 600,
+      color: semana.cuantos > 0 ? C.in : C.muted
+    }
+  }, semana.cuantos, " ", semana.cuantos === 1 ? "vez" : "veces")), /*#__PURE__*/React.createElement(Nota, {
+    style: {
+      marginTop: 4,
+      marginBottom: 0
+    }
+  }, semana.cuantos === 0 ? "Todavía no anotaste nada esta semana." : `${horas(semana.minutos)} en total.`)), /*#__PURE__*/React.createElement(Boton, {
+    tone: "solid",
+    onClick: () => setEdit(nuevo()),
+    style: {
+      width: "100%",
+      marginBottom: 14
+    }
+  }, "Anotar entrenamiento"), lista.length === 0 ? /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      textAlign: "center",
+      padding: 28,
+      color: C.muted,
+      fontSize: 14,
+      lineHeight: 1.5
+    }
+  }, "Acá queda lo que vas entrenando.", /*#__PURE__*/React.createElement("br", null), "Anotá el de hoy y después se compara solo.") : lista.map(e => {
+    const tipo = TIPOS_ENTRE.find(t => t.id === e.tipo);
+    const ej = e.ejercicios || [];
+    return /*#__PURE__*/React.createElement(Panel, {
+      key: e.id,
+      style: {
+        marginBottom: 10
+      },
+      onClick: () => setEdit(e)
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "flex items-baseline justify-between",
+      style: {
+        gap: 10
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 15,
+        fontWeight: 700
+      }
+    }, tipo ? tipo.label : "Entrenamiento"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: C.muted,
+        flexShrink: 0
+      }
+    }, fechaLarga(e.fecha))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12.5,
+        color: C.muted,
+        marginTop: 3
+      }
+    }, Number(e.minutos) > 0 ? horas(Number(e.minutos)) : "sin duración", ej.length > 0 ? ` · ${ej.length} ${ej.length === 1 ? "ejercicio" : "ejercicios"}` : ""), ej.length > 0 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 10,
+        borderTop: `1px solid ${C.line}`,
+        paddingTop: 8
+      }
+    }, ej.slice(0, 4).map((x, i) => /*#__PURE__*/React.createElement("div", {
+      key: i,
+      className: "flex items-center justify-between",
+      style: {
+        padding: "4px 0",
+        gap: 10
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 13,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, x.nombre), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontFamily: MONO,
+        fontSize: 12,
+        color: C.muted,
+        flexShrink: 0
+      }
+    }, [x.series && x.repes ? `${x.series}×${x.repes}` : "", x.peso ? `${x.peso} kg` : ""].filter(Boolean).join(" · ")))), ej.length > 4 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11.5,
+        color: C.muted,
+        paddingTop: 4
+      }
+    }, "y ", ej.length - 4, " más")), e.nota && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12.5,
+        color: C.muted,
+        marginTop: 8,
+        lineHeight: 1.45
+      }
+    }, e.nota));
+  }), edit && /*#__PURE__*/React.createElement(FormEntrenamiento, {
+    entre: edit,
+    onCancel: () => setEdit(null),
+    onGuardar: e => {
+      guardar(e);
+      setEdit(null);
+    },
+    onBorrar: (db.entrenamientos || []).some(x => x.id === edit.id) ? () => {
+      borrar(edit.id);
+      setEdit(null);
+    } : null
+  }));
+}
+function FormEntrenamiento({
+  entre,
+  onCancel,
+  onGuardar,
+  onBorrar
+}) {
+  const [f, setF] = useState({
+    ...entre,
+    ejercicios: [...(entre.ejercicios || [])]
+  });
+  const set = (k, v) => setF(x => ({
+    ...x,
+    [k]: v
+  }));
+  const setEj = (i, k, v) => setF(x => ({
+    ...x,
+    ejercicios: x.ejercicios.map((e, j) => j === i ? {
+      ...e,
+      [k]: v
+    } : e)
+  }));
+  const sumarEj = () => setF(x => ({
+    ...x,
+    ejercicios: [...x.ejercicios, {
+      nombre: "",
+      series: "",
+      repes: "",
+      peso: ""
+    }]
+  }));
+  const sacarEj = i => setF(x => ({
+    ...x,
+    ejercicios: x.ejercicios.filter((_, j) => j !== i)
+  }));
+  const chico = {
+    ...campoEstilo(),
+    fontSize: 15,
+    padding: "9px 10px",
+    textAlign: "center"
+  };
+  return /*#__PURE__*/React.createElement(Modal, {
+    onClose: onCancel,
+    titulo: onBorrar ? "Editar entrenamiento" : "Anotar entrenamiento"
+  }, /*#__PURE__*/React.createElement(Campo, {
+    label: "Qué hiciste"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      flexWrap: "wrap"
+    }
+  }, TIPOS_ENTRE.map(t => /*#__PURE__*/React.createElement(Chip, {
+    key: t.id,
+    active: f.tipo === t.id,
+    onClick: () => set("tipo", t.id),
+    color: C.in
+  }, t.label)))), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement(Campo, {
+    label: "Cuándo"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: f.fecha,
+    onChange: e => set("fecha", e.target.value),
+    style: campoEstilo()
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement(Campo, {
+    label: "Minutos"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    inputMode: "numeric",
+    value: f.minutos,
+    onChange: e => set("minutos", e.target.value),
+    placeholder: "60",
+    style: campoEstilo()
+  })))), /*#__PURE__*/React.createElement(Campo, {
+    label: "Ejercicios",
+    hint: "Opcional. Sirve para acordarte con cuánto peso venías."
+  }, f.ejercicios.map((x, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      marginBottom: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    value: x.nombre,
+    onChange: e => setEj(i, "nombre", e.target.value),
+    placeholder: "Press de banca",
+    style: {
+      ...campoEstilo(),
+      flex: 1
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => sacarEj(i),
+    "aria-label": "Sacar ejercicio",
+    style: {
+      width: 40,
+      flexShrink: 0,
+      border: `1px solid ${C.line}`,
+      borderRadius: 10,
+      background: "transparent",
+      color: C.muted,
+      fontSize: 18,
+      cursor: "pointer"
+    }
+  }, "×")), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 6,
+      marginTop: 6
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    inputMode: "numeric",
+    value: x.series,
+    onChange: e => setEj(i, "series", e.target.value),
+    placeholder: "series",
+    style: {
+      ...chico,
+      flex: 1
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    inputMode: "numeric",
+    value: x.repes,
+    onChange: e => setEj(i, "repes", e.target.value),
+    placeholder: "repes",
+    style: {
+      ...chico,
+      flex: 1
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    inputMode: "decimal",
+    value: x.peso,
+    onChange: e => setEj(i, "peso", e.target.value),
+    placeholder: "kg",
+    style: {
+      ...chico,
+      flex: 1
+    }
+  })))), /*#__PURE__*/React.createElement(Boton, {
+    onClick: sumarEj,
+    style: {
+      width: "100%"
+    }
+  }, "Sumar ejercicio")), /*#__PURE__*/React.createElement(Campo, {
+    label: "Algo para acordarte"
+  }, /*#__PURE__*/React.createElement("textarea", {
+    value: f.nota,
+    onChange: e => set("nota", e.target.value),
+    placeholder: "Me tiró el hombro en la última serie.",
+    rows: 2,
+    style: {
+      ...campoEstilo(),
+      resize: "vertical"
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 8,
+      marginTop: 4
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    tone: "solid",
+    onClick: () => onGuardar(f),
+    style: {
+      flex: 2
+    }
+  }, "Guardar"), onBorrar && /*#__PURE__*/React.createElement(Boton, {
+    tone: "danger",
+    onClick: onBorrar,
+    style: {
+      flex: 1
+    }
+  }, "Borrar")));
+}
+
+/* ============================ Notas ============================ */
+
+function Notas({
+  db,
+  setDb
+}) {
+  const [edit, setEdit] = useState(null);
+  const [busca, setBusca] = useState("");
+  const lista = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return [...(db.notas || [])].filter(n => !q || `${n.titulo || ""} ${n.texto || ""}`.toLowerCase().includes(q))
+    /* Las fijadas arriba; después, la última que tocaste primero. */.sort((a, b) => a.fijada === b.fijada ? (b.mod || 0) - (a.mod || 0) : a.fijada ? -1 : 1);
+  }, [db.notas, busca]);
+  const nueva = () => ({
+    id: uid(),
+    titulo: "",
+    texto: "",
+    fecha: hoyStr(),
+    fijada: false
+  });
+  const guardar = n => setDb(d => ({
+    ...d,
+    notas: (d.notas || []).some(x => x.id === n.id) ? (d.notas || []).map(x => x.id === n.id ? {
+      ...n,
+      mod: Date.now()
+    } : x) : [...(d.notas || []), {
+      ...n,
+      mod: Date.now()
+    }]
+  }));
+  const borrar = id => setDb(d => ({
+    ...d,
+    notas: (d.notas || []).filter(x => x.id !== id)
+  }));
+  const fijar = n => guardar({
+    ...n,
+    fijada: !n.fijada
+  });
+  const hayNotas = (db.notas || []).length > 0;
+  return /*#__PURE__*/React.createElement("div", null, hayNotas && /*#__PURE__*/React.createElement("input", {
+    value: busca,
+    onChange: e => setBusca(e.target.value),
+    placeholder: "Buscar en las notas",
+    style: {
+      ...campoEstilo(),
+      marginBottom: 10
+    }
+  }), /*#__PURE__*/React.createElement(Boton, {
+    tone: "solid",
+    onClick: () => setEdit(nueva()),
+    style: {
+      width: "100%",
+      marginBottom: 14
+    }
+  }, "Nota nueva"), !hayNotas ? /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      textAlign: "center",
+      padding: 28,
+      color: C.muted,
+      fontSize: 14,
+      lineHeight: 1.5
+    }
+  }, "Para lo que no querés que se te escape.", /*#__PURE__*/React.createElement("br", null), "Un dato de un cliente, una idea, un número.") : lista.length === 0 ? /*#__PURE__*/React.createElement(Panel, {
+    style: {
+      textAlign: "center",
+      padding: 24,
+      color: C.muted,
+      fontSize: 14
+    }
+  }, "Ninguna nota dice “", busca, "”.") : lista.map(n => {
+    const lineas = (n.texto || "").trim().split("\n");
+    const propio = (n.titulo || "").trim();
+    const titulo = propio || lineas[0].slice(0, 60) || "Sin título";
+    /* Si el título salió de la primera línea, no la repito abajo. */
+    const cuerpo = (propio ? lineas : lineas.slice(1)).join(" ").trim().replace(/\s+/g, " ");
+    return /*#__PURE__*/React.createElement(Panel, {
+      key: n.id,
+      style: {
+        marginBottom: 10
+      },
+      onClick: () => setEdit(n)
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "flex items-baseline justify-between",
+      style: {
+        gap: 10
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 15,
+        fontWeight: 700,
+        minWidth: 0,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap"
+      }
+    }, n.fijada ? "📌 " : "", titulo), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11.5,
+        color: C.muted,
+        flexShrink: 0
+      }
+    }, fechaLarga(n.fecha))), cuerpo && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 13,
+        color: C.muted,
+        marginTop: 5,
+        lineHeight: 1.45,
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden"
+      }
+    }, cuerpo));
+  }), edit && /*#__PURE__*/React.createElement(FormNota, {
+    nota: edit,
+    onCancel: () => setEdit(null),
+    onGuardar: n => {
+      guardar(n);
+      setEdit(null);
+    },
+    onFijar: (db.notas || []).some(x => x.id === edit.id) ? () => {
+      fijar(edit);
+      setEdit(null);
+    } : null,
+    onBorrar: (db.notas || []).some(x => x.id === edit.id) ? () => {
+      borrar(edit.id);
+      setEdit(null);
+    } : null
+  }));
+}
+function FormNota({
+  nota,
+  onCancel,
+  onGuardar,
+  onBorrar,
+  onFijar
+}) {
+  const [f, setF] = useState({
+    ...nota
+  });
+  const set = (k, v) => setF(x => ({
+    ...x,
+    [k]: v
+  }));
+  return /*#__PURE__*/React.createElement(Modal, {
+    onClose: onCancel,
+    titulo: onBorrar ? "Editar nota" : "Nota nueva"
+  }, /*#__PURE__*/React.createElement(Campo, {
+    label: "Título",
+    hint: "Si lo dejás vacío, uso la primera línea."
+  }, /*#__PURE__*/React.createElement("input", {
+    value: f.titulo,
+    onChange: e => set("titulo", e.target.value),
+    placeholder: "Póliza Marinaro",
+    style: campoEstilo()
+  })), /*#__PURE__*/React.createElement(Campo, {
+    label: "La nota"
+  }, /*#__PURE__*/React.createElement("textarea", {
+    value: f.texto,
+    onChange: e => set("texto", e.target.value),
+    rows: 9,
+    placeholder: "Lo que necesites acordarte.",
+    style: {
+      ...campoEstilo(),
+      resize: "vertical",
+      lineHeight: 1.5
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "flex",
+    style: {
+      gap: 8,
+      marginTop: 4
+    }
+  }, /*#__PURE__*/React.createElement(Boton, {
+    tone: "solid",
+    onClick: () => onGuardar(f),
+    style: {
+      flex: 2
+    }
+  }, "Guardar"), onFijar && /*#__PURE__*/React.createElement(Boton, {
+    onClick: onFijar,
+    style: {
+      flex: 1
+    }
+  }, f.fijada ? "Soltar" : "Fijar"), onBorrar && /*#__PURE__*/React.createElement(Boton, {
+    tone: "danger",
+    onClick: onBorrar,
+    style: {
+      flex: 1
+    }
+  }, "Borrar")));
 }
 
 /* ============================ Cómo venís ============================ */
@@ -5469,7 +6122,7 @@ function FilaImportada({
     value: f.desc,
     onChange: e => onCambio(f._id, "desc", e.target.value),
     style: {
-      ...inputStyle,
+      ...campoEstilo(),
       fontSize: 14,
       marginBottom: 10
     }
@@ -5907,7 +6560,7 @@ function CargaRapida({
     value: f.fecha,
     onChange: e => set("fecha", e.target.value),
     style: {
-      ...inputStyle,
+      ...campoEstilo(),
       width: "auto",
       flex: 1,
       minWidth: 128,
@@ -6008,7 +6661,7 @@ function CargaRapida({
     value: f.desc || "",
     onChange: e => set("desc", e.target.value),
     placeholder: esIngreso ? "Comisión póliza flota" : "Dónde fue",
-    style: inputStyle
+    style: campoEstilo()
   }), sugeridas.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "flex",
     style: {
@@ -6353,7 +7006,7 @@ function FormMov({
     onChange: e => setCiaNueva(e.target.value),
     placeholder: "Agregar otra compañía",
     style: {
-      ...inputStyle,
+      ...campoEstilo(),
       flex: 1,
       fontSize: 14
     }
@@ -6369,7 +7022,7 @@ function FormMov({
     value: f.desc,
     onChange: e => set("desc", e.target.value),
     placeholder: f.tipo === "ingreso" ? "Comisión póliza flota" : "Dónde fue, para acordarte después",
-    style: inputStyle
+    style: campoEstilo()
   }), frecuentes.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "flex",
     style: {
@@ -6454,7 +7107,7 @@ function FormMov({
     type: "date",
     value: f.fecha,
     onChange: e => set("fecha", e.target.value),
-    style: inputStyle
+    style: campoEstilo()
   })), /*#__PURE__*/React.createElement(Campo, {
     label: "Cómo lo pagás"
   }, /*#__PURE__*/React.createElement("div", {
@@ -6601,7 +7254,7 @@ function FormTarjeta({
     value: f.nombre,
     onChange: e => set("nombre", e.target.value),
     placeholder: "Visa Galicia",
-    style: inputStyle,
+    style: campoEstilo(),
     autoFocus: true
   })), /*#__PURE__*/React.createElement(Campo, {
     label: "Banco o emisor"
@@ -6609,7 +7262,7 @@ function FormTarjeta({
     value: f.banco,
     onChange: e => set("banco", e.target.value),
     placeholder: "Galicia",
-    style: inputStyle
+    style: campoEstilo()
   })), /*#__PURE__*/React.createElement("div", {
     className: "flex",
     style: {
@@ -6627,7 +7280,7 @@ function FormTarjeta({
     max: "31",
     value: f.cierre,
     onChange: e => set("cierre", Number(e.target.value)),
-    style: inputStyle
+    style: campoEstilo()
   }))), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
@@ -6640,7 +7293,7 @@ function FormTarjeta({
     max: "31",
     value: f.vence,
     onChange: e => set("vence", Number(e.target.value)),
-    style: inputStyle
+    style: campoEstilo()
   })))), /*#__PURE__*/React.createElement(Campo, {
     label: "Límite (opcional)"
   }, /*#__PURE__*/React.createElement("input", {
@@ -6649,7 +7302,7 @@ function FormTarjeta({
     value: f.limite,
     onChange: e => set("limite", conMiles(e.target.value)),
     placeholder: "0",
-    style: inputStyle
+    style: campoEstilo()
   })), /*#__PURE__*/React.createElement("div", {
     className: "flex",
     style: {
