@@ -62,12 +62,6 @@
   .fondo .ve { opacity: 1; }
   .velo.dia { background: linear-gradient(rgba(255,255,255,.84), rgba(255,255,255,.76) 264px, rgba(255,255,255,0) 376px); }
   .velo.noche { background: linear-gradient(rgba(10,14,40,.62), rgba(10,14,40,.6) 264px, rgba(10,14,40,0) 376px); }
-  .marca { position: absolute; width: 0; height: 0; }
-  .marca .punto { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 6px;
-    background: var(--acento); border: 2px solid #fff; box-shadow: var(--halo), 0 1px 4px rgba(0,0,0,.4); }
-  .marca .tallo { position: absolute; left: -.5px; bottom: 4px; width: 1px; background: var(--acento); }
-  .marca .vidrio { position: absolute; left: -48px; padding: 7px; border-radius: 12px; font: 400 13px/16px Inter, system-ui, sans-serif; white-space: nowrap; }
-  .marca b { display: block; font-weight: 600; } .marca span { color: var(--gris); }
 
   .portada { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; margin-bottom: 8px;
     min-height: max(560px, calc(100vh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
@@ -101,7 +95,7 @@
 <script>
 /* Actualizador: al abrir, compara con la versión publicada y se refresca solo. */
 (function () {
-  var VERSION = "b41dd4f573";
+  var VERSION = "f15b81dfb1";
   window.__PLATA_VERSION__ = VERSION;
   var base = location.pathname;
   try {
@@ -1549,10 +1543,7 @@ function App() {
       lineHeight: 1.4,
       color: C.ink
     }
-  }, enInicio && /*#__PURE__*/React.createElement(Fondo, {
-    db: db,
-    items: items
-  }), /*#__PURE__*/React.createElement("div", {
+  }, enInicio && /*#__PURE__*/React.createElement(Fondo, null), /*#__PURE__*/React.createElement("div", {
     className: enInicio ? "escena" : "",
     style: {
       maxWidth: 460,
@@ -2276,47 +2267,9 @@ function numeroGrande(v) {
 }
 
 /* La casa de fondo. Queda quieta y los paneles pasan por encima. */
-const CASA = {
-  ancho: 1000,
-  alto: 2164,
-  x: 0.5614,
-  y: 0.4909,
-  foco: 0.3
-};
-function Fondo({
-  db,
-  items
-}) {
-  const caja = useRef(null);
-  const [lugar, setLugar] = useState(null);
-  useEffect(() => {
-    const medir = () => {
-      const e = caja.current;
-      if (!e || !e.clientWidth) return;
-      const w = e.clientWidth,
-        h = e.clientHeight;
-      const k = Math.max(w / CASA.ancho, h / CASA.alto);
-      const y = CASA.y * CASA.alto * k + (h - CASA.alto * k) * CASA.foco;
-      setLugar({
-        x: CASA.x * CASA.ancho * k + (w - CASA.ancho * k) / 2,
-        y,
-        tallo: Math.max(8, Math.min(68, y - 344))
-      });
-    };
-    medir();
-    window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
-  }, []);
-  /* La etiqueta de la casa: el crédito si está cargado, y si no, la meta más cerca. */
-  const credito = items.filter(i => i.cat === "Crédito casa" && i.tipo === "gasto").reduce((a, i) => a + i._monto, 0);
-  const meta = (db.objetivos || []).map(o => ({
-    o,
-    p: Number(o.meta) > 0 ? aportadoDe(o) / Number(o.meta) * 100 : 0
-  })).filter(x => x.p < 100).sort((a, b) => b.p - a.p)[0];
-  const cartel = credito > 0 ? ["Crédito casa", fmt(credito)] : meta ? [meta.o.nombre, `${Math.round(meta.p)} %`] : null;
+function Fondo() {
   return /*#__PURE__*/React.createElement("div", {
     className: "fondo",
-    ref: caja,
     "aria-hidden": "true"
   }, /*#__PURE__*/React.createElement("img", {
     src: "casa-dia.jpg",
@@ -2330,25 +2283,7 @@ function Fondo({
     className: "velo dia" + (C.noche ? "" : " ve")
   }), /*#__PURE__*/React.createElement("div", {
     className: "velo noche" + (C.noche ? " ve" : "")
-  }), cartel && lugar && /*#__PURE__*/React.createElement("div", {
-    className: "marca",
-    style: {
-      left: lugar.x,
-      top: lugar.y
-    }
-  }, /*#__PURE__*/React.createElement("i", {
-    className: "tallo",
-    style: {
-      height: lugar.tallo
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "vidrio",
-    style: {
-      bottom: lugar.tallo + 4
-    }
-  }, /*#__PURE__*/React.createElement("b", null, cartel[0]), /*#__PURE__*/React.createElement("span", null, cartel[1])), /*#__PURE__*/React.createElement("i", {
-    className: "punto"
-  })));
+  }));
 }
 function Inicio({
   db,
